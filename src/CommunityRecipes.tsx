@@ -51,19 +51,20 @@ const blank: CommunityRecipeInput = {
   image_url: "",
   visibility: "private",
 };
+type RecipeTab = "community" | "mine" | "favorites";
 export function CommunityRecipes({
-  onAdd,
+  onAdd, tab, setTab,
 }: {
+  tab: RecipeTab;
+  setTab: (tab: RecipeTab) => void;
   onAdd: (recipe: CommunityRecipe) => Promise<void>;
 }) {
   const user = firebaseAuth.currentUser;
-  const [tab, setTab] = useState<"community" | "mine" | "favorites">(
-    "community",
-  );
   const [publicRecipes, setPublicRecipes] = useState<CommunityRecipe[]>([]);
   const [mine, setMine] = useState<CommunityRecipe[]>([]);
   const [favorites, setFavorites] = useState<Map<string, string>>(new Map());
   const [query, setQuery] = useState("");
+  useEffect(() => { setQuery(""); }, [tab]);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<CommunityRecipe | null>(null);
@@ -72,14 +73,18 @@ export function CommunityRecipes({
   const [busy, setBusy] = useState(false);
   const refresh = async () => {
     if (!user) return;
-    const [community, own, favs] = await Promise.all([
+    const [community, own, favs] = await Promise.allSettled([
       loadCommunityRecipes(),
       loadMyRecipes(user.uid),
       loadRecipeFavoriteIds(user.uid),
     ]);
-    setPublicRecipes(community);
-    setMine(own);
-    setFavorites(favs);
+    if (firebaseAuth.currentUser?.uid !== user.uid) return;
+    if (community.status === "fulfilled") setPublicRecipes(community.value);
+    if (own.status === "fulfilled") setMine(own.value);
+    if (favs.status === "fulfilled") setFavorites(favs.value);
+    for (const result of [community, own, favs]) {
+      if (result.status === "rejected") throw result.reason;
+    }
   };
   useEffect(() => {
     void refresh().catch(reportError);
@@ -88,7 +93,7 @@ export function CommunityRecipes({
     tab === "mine"
       ? mine
       : tab === "favorites"
-        ? publicRecipes.filter((r) => favorites.has(r.id))
+        ? Array.from(new Map([...publicRecipes, ...mine].map(r => [r.id, r])).values()).filter(r => favorites.has(r.id))
         : publicRecipes;
   const shown = useMemo(() => {
     const q = query.toLocaleLowerCase("fr").trim();
@@ -276,7 +281,7 @@ export function CommunityRecipes({
           {shown.map((recipe) => (
             <article key={recipe.id}>
               {recipe.image_url ? (
-                <img src={recipe.image_url} alt={recipe.title} onError={() => setPublicRecipes(rows => rows.filter(row => row.id !== recipe.id))} />
+                <img src={recipe.image_url} alt={recipe.title} onError={event => { event.currentTarget.hidden = true; }} />
               ) : (
                 <span className="community-recipe-placeholder">
                   <ChefHat />
@@ -321,7 +326,7 @@ export function CommunityRecipes({
             {tab === "mine"
               ? "Vous n’avez pas encore créé de recette."
               : tab === "favorites"
-                ? "Aucune recette favorite."
+                ? "Aucun favori communautaire affiché. Retrouvez vos favoris du catalogue ci-dessous."
                 : "Aucune recette publiée pour le moment."}
           </b>
           {tab === "mine" && (

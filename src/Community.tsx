@@ -807,7 +807,9 @@ export function Community({
               ) : profile?.enabled ? (
                 <section className="post-composer">
                   <div className="avatar">
-                    {profile.display_name.slice(0, 2).toUpperCase()}
+                    {user?.photoURL || profile.avatar_url ? (
+                      <img className="account-photo" src={user?.photoURL || profile.avatar_url} alt="" />
+                    ) : profile.display_name.slice(0, 2).toUpperCase()}
                   </div>
                   <textarea
                     value={postText}

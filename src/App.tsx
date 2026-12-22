@@ -390,6 +390,7 @@ type Screen =
 
 function App() {
   const [role, setRole] = useState<Role | null>(null);
+  const [profilePhoto, setProfilePhoto] = useState("");
   const [session, setSession] = useState<AppSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
@@ -449,6 +450,9 @@ function App() {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  const avatar = profilePhoto && session ? (
+    <img className="account-photo" src={profilePhoto} alt="" onError={() => setProfilePhoto("")} />
+  ) : initials;
   const notify = showToast;
   const restoreLastPerformance = (
     next: Workout,
@@ -524,6 +528,7 @@ function App() {
 
   useEffect(() => {
     const applySession = async (next: User | null) => {
+      setProfilePhoto(next?.photoURL ?? "");
       setSession(next ? { user: next as AppSession["user"] } : null);
       if (!next) {
         setRole(null);
@@ -532,6 +537,8 @@ function App() {
       }
       try {
         const profile = await getDoc(doc(firestore, "profiles", next.uid));
+        if (firebaseAuth.currentUser?.uid !== next.uid) return;
+        setProfilePhoto(profile.data()?.avatar_url ?? next.photoURL ?? "");
         const remoteRole = profile.data()?.role;
         if (isAppRole(remoteRole)) {
           window.localStorage.setItem(savedRoleKey(next.uid), remoteRole);
@@ -1011,7 +1018,7 @@ function App() {
           onClick={() => setScreen("profile")}
           title="Ouvrir le profil"
         >
-          <span className="avatar">{initials}</span>
+          <span className="avatar">{avatar}</span>
           <div>
             <b>{displayName}</b>
             <small>{role === "coach" ? "Coach" : "Membre"}</small>
@@ -1038,7 +1045,7 @@ function App() {
               onClick={() => setScreen("profile")}
               title="Ouvrir le profil"
             >
-              {initials}
+              {avatar}
             </button>
           </div>
         </header>
@@ -1183,6 +1190,7 @@ function App() {
         ) : role === "coach" ? (
           screen === "profile" ? (
             <Profile
+              onPhotoChange={setProfilePhoto}
               role={role}
               displayName={displayName}
               email={session?.user.email ?? ""}
@@ -1315,6 +1323,7 @@ function App() {
           <Progress />
         ) : (
           <Profile
+            onPhotoChange={setProfilePhoto}
             role={role}
             displayName={displayName}
             email={session?.user.email ?? ""}
@@ -6868,6 +6877,7 @@ function Clients({
   );
 }
 function Profile({
+  onPhotoChange,
   role,
   displayName,
   email,
@@ -6879,6 +6889,7 @@ function Profile({
   role: Role;
   displayName: string;
   email: string;
+  onPhotoChange: (url: string) => void;
   demoMode: boolean;
   onRole: () => void;
   onSignOut: () => void;
@@ -6888,7 +6899,9 @@ function Profile({
   const [name, setName] = useState(displayName);
   const [nextEmail, setNextEmail] = useState(email);
   const [password, setPassword] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState(firebaseAuth.currentUser?.photoURL ?? "");
+  const avatarEdited = useRef(false);
+  const [avatarMessage, setAvatarMessage] = useState("");
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -6912,7 +6925,7 @@ function Profile({
     if (!user || demoMode) return;
     getDoc(doc(firestore, "profiles", user.uid)).then((profile) => {
       const data = profile.data();
-      setAvatarUrl(data?.avatar_url ?? "");
+      if (!avatarEdited.current) setAvatarUrl(data?.avatar_url ?? user.photoURL ?? "");
       setNutritionProfile({
         ...defaultNutritionProfile,
         ...(data?.nutrition_profile ?? {}),
@@ -6944,39 +6957,44 @@ function Profile({
     const user = firebaseAuth.currentUser;
     if (!file || !user || demoMode) return;
     if (!file.type.startsWith("image/")) {
-      setMessage("Choisissez une image.");
+      setAvatarMessage("Choisissez une image.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setMessage("La photo doit faire moins de 5 Mo.");
+      setAvatarMessage("La photo doit faire moins de 5 Mo.");
       return;
     }
     setAvatarUploading(true);
-    setMessage("");
+    setAvatarMessage("");
     try {
       const extension = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || "jpg";
       const avatarRef = ref(firebaseStorage, `profile_avatars/${user.uid}/avatar-${Date.now()}.${extension}`);
       await uploadBytes(avatarRef, file, { contentType: file.type });
       const url = await getDownloadURL(avatarRef);
+      await setDoc(doc(firestore, "profiles", user.uid), { avatar_url: url, updated_at: serverTimestamp() }, { merge: true });
+      if (firebaseAuth.currentUser?.uid !== user.uid) return;
+      avatarEdited.current = true;
       setAvatarUrl(url);
-      await Promise.all([
-        updateProfile(user, { photoURL: url }),
-        setDoc(doc(firestore, "profiles", user.uid), { avatar_url: url, updated_at: serverTimestamp() }, { merge: true }),
-      ]);
-      const publicProfileRef = doc(firestore, "public_profiles", user.uid);
-      if ((await getDoc(publicProfileRef)).exists()) {
-        await setDoc(publicProfileRef, { avatar_url: url, updated_at: serverTimestamp() }, { merge: true });
-      }
-      setMessage("Photo de profil mise à jour.");
+      onPhotoChange(url);
+      const syncPublicPhoto = async () => {
+        const publicProfileRef = doc(firestore, "public_profiles", user.uid);
+        if ((await getDoc(publicProfileRef)).exists()) {
+          await setDoc(publicProfileRef, { avatar_url: url, updated_at: serverTimestamp() }, { merge: true });
+        }
+      };
+      const results = await Promise.allSettled([updateProfile(user, { photoURL: url }), syncPublicPhoto()]);
+      setAvatarMessage(results.some(result => result.status === "rejected")
+        ? "Photo enregistrée sur votre profil. Synchronisation partielle avec les autres espaces."
+        : "Photo de profil mise à jour.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Import impossible.");
+      setAvatarMessage(error instanceof Error ? error.message : "Import impossible.");
     } finally {
       setAvatarUploading(false);
     }
   };
   const saveProfile = async (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (demoMode || !name.trim()) return;
+    if (demoMode || avatarUploading || saving || !name.trim()) return;
     if (password && password.length < 6) {
       setMessage("Le mot de passe doit contenir au moins 6 caractères.");
       return;
@@ -7012,6 +7030,7 @@ function Profile({
         displayName: name.trim(),
         photoURL: avatarUrl.trim() || null,
       });
+      onPhotoChange(avatarUrl.trim());
       if (emailChanged) await updateEmail(user, nextEmail.trim());
       if (password) await updatePassword(user, password);
     } catch (error) {
@@ -7075,10 +7094,11 @@ function Profile({
             <label className="profile-avatar-picker">
               <Upload />
               <span>{avatarUploading ? "Import…" : "Changer la photo"}</span>
-              <input type="file" accept="image/*" disabled={avatarUploading} onChange={(event) => void importAvatar(event.target.files?.[0])} />
+              <input type="file" accept="image/*" disabled={avatarUploading || saving} onChange={(event) => { void importAvatar(event.target.files?.[0]); event.target.value = ""; }} />
             </label>
           )}
         </div>
+        {avatarMessage && <div role="status" className="profile-message">{avatarMessage}</div>}
         <button onClick={onNotifications}>
           <Bell />
           Notifications de messages
@@ -7095,7 +7115,7 @@ function Profile({
             <label><input type="checkbox" checked={notificationPreferences.video} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, video: event.target.checked })} /><span><b>Appels vidéo</b><small>Recevoir les invitations de votre coach ou membre</small></span></label>
             <label><input type="checkbox" checked={notificationPreferences.sound} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, sound: event.target.checked })} /><span><b>Son</b><small>Faire sonner les notifications Repflow</small></span></label>
             <label><input type="checkbox" checked={notificationPreferences.vibration} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, vibration: event.target.checked })} /><span><b>Vibration</b><small>Faire vibrer le téléphone lors d’une alerte</small></span></label>
-            <button className="primary" type="button" disabled={saving} onClick={() => void saveProfile()}>{saving ? "Enregistrement…" : "Enregistrer les préférences"}</button>
+            <button className="primary" type="button" disabled={saving || avatarUploading} onClick={() => void saveProfile()}>{saving ? "Enregistrement…" : "Enregistrer les préférences"}</button>
           </div>
         )}
         {demoMode && (
@@ -7282,7 +7302,7 @@ function Profile({
           <button
             type="button"
             className="primary"
-            disabled={saving || !name.trim()}
+            disabled={saving || avatarUploading || !name.trim()}
             onClick={() => void saveProfile()}
           >
             {saving
@@ -7318,7 +7338,7 @@ function Profile({
               <input
                 type="url"
                 value={avatarUrl}
-                onChange={(event) => setAvatarUrl(event.target.value)}
+                onChange={(event) => { avatarEdited.current = true; setAvatarUrl(event.target.value); }}
                 placeholder="https://…"
               />
             </label>
@@ -7332,7 +7352,7 @@ function Profile({
                 minLength={6}
               />
             {message && <div className="profile-message">{message}</div>}
-            <button className="primary" disabled={saving || !name.trim()}>
+            <button className="primary" disabled={saving || avatarUploading || !name.trim()}>
               {saving ? "Enregistrement…" : "Enregistrer les modifications"}
             </button>
           </form>

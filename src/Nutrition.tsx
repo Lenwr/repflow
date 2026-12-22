@@ -238,6 +238,7 @@ export function Nutrition({
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
+  const [recipeTab, setRecipeTab] = useState<"community" | "mine" | "favorites">("community");
   const [nutritionTab, setNutritionTab] = useState<"journal" | "recipes">(
     "journal",
   );
@@ -885,8 +886,10 @@ export function Nutrition({
       )}
       {nutritionTab === "recipes" && (
         <>
-          <CommunityRecipes onAdd={addCommunityRecipe} />
+          <CommunityRecipes tab={recipeTab} setTab={setRecipeTab} onAdd={addCommunityRecipe} />
           <RecipeCatalog
+            favoritesOnly={recipeTab === "favorites"}
+            toggleFavorites={() => setRecipeTab(recipeTab === "favorites" ? "community" : "favorites")}
             remaining={remaining}
             preferredDiet={nutritionProfile?.diet}
             exclusions={nutritionProfile?.exclusions}

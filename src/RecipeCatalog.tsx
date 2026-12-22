@@ -77,7 +77,7 @@ async function publishedRecipes() {
       await image.decode();
       return { recipe, url, fingerprint: imageFingerprint(image) };
     } catch {
-      return null;
+      return { recipe, url, fingerprint: null };
     }
   };
   const checked = [];
@@ -95,8 +95,8 @@ async function publishedRecipes() {
     ];
     if (keys.some(key => seen.has(key))) continue;
     // Allow small differences from resizing or re-encoding the same image.
-    const preview = atob(entry.fingerprint);
-    if (previews.some(other => {
+    const preview = entry.fingerprint && atob(entry.fingerprint);
+    if (preview && previews.some(other => {
       let difference = 0;
       for (let k = 0; k < preview.length; k++) {
         difference += Math.abs(preview.charCodeAt(k) - other.charCodeAt(k));
@@ -104,7 +104,7 @@ async function publishedRecipes() {
       }
       return true;
     })) continue;
-    previews.push(preview);
+    if (preview) previews.push(preview);
     keys.forEach(key => seen.add(key));
     result.push(entry.recipe);
   }
@@ -178,11 +178,14 @@ const scaleQuantity = (
 };
 
 export function RecipeCatalog({
+  favoritesOnly, toggleFavorites,
   remaining,
   preferredDiet,
   exclusions,
   onAdd,
 }: {
+  favoritesOnly: boolean;
+  toggleFavorites: () => void;
   remaining: number;
   preferredDiet?: string;
   exclusions?: string;
@@ -197,7 +200,14 @@ export function RecipeCatalog({
     preferredDiet && preferredDiet !== "omnivore" ? preferredDiet : "all",
   );
   const [maxCalories, setMaxCalories] = useState(0);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  useEffect(() => {
+    if (!favoritesOnly) return;
+    setLibraryOpen(true);
+    setQuery("");
+    setCategory("all");
+    setMaxCalories(0);
+    setVisible(18);
+  }, [favoritesOnly]);
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [shoppingItems, setShoppingItems] = useState<ShoppingItem[]>(() => {
     try {
@@ -322,7 +332,7 @@ export function RecipeCatalog({
             FORKUE · {loadingRecipes ? "…" : recipes.length} RECETTES
           </span>
           <h2>
-            {libraryOpen ? "Choisir une recette" : "Besoin d’inspiration ?"}
+            {favoritesOnly ? "Favoris du catalogue" : libraryOpen ? "Choisir une recette" : "Besoin d’inspiration ?"}
           </h2>
           <p>Recettes de <a href="https://forkue.com/" target="_blank" rel="noreferrer">Forkue</a> adaptées en français · valeurs nutritionnelles par portion.</p>
         </div>
@@ -382,12 +392,12 @@ export function RecipeCatalog({
             <button
               className={favoritesOnly ? "selected recipe-favorites-filter" : "recipe-favorites-filter"}
               onClick={() => {
-                setFavoritesOnly((value) => !value);
+                toggleFavorites();
                 setVisible(18);
               }}
             >
               <Heart fill={favoritesOnly ? "currentColor" : "none"} />
-              Mes favoris ({favorites.length})
+              {favoritesOnly ? "Toutes les recettes" : "Mes favoris"} ({favorites.length})
             </button>
             {Object.entries(categoryLabels).map(([value, label]) => (
               <button
@@ -432,13 +442,14 @@ export function RecipeCatalog({
             <div className="recipe-loading">{loadingRecipes ? "Chargement des recettes…" : "Aucune recette illustrée disponible."}</div>
           ) : (
             <div className="recipe-grid">
+              {favoritesOnly && !filtered.length && <p>{favorites.length ? "Aucun favori ne correspond aux filtres et exclusions." : "Aucune recette du catalogue en favori."}</p>}
               {filtered.slice(0, visible).map((recipe) => (
                 <button
                   className="recipe-card"
                   key={recipe.slug}
                   onClick={() => setSelected(recipe)}
                 >
-                  <img src={recipe.photo?.url} alt={inFrench(recipe.name)} loading="lazy" onError={() => setRecipes(rows => rows.filter(r => r.slug !== recipe.slug))} />
+                  <img src={recipe.photo?.url} alt={inFrench(recipe.name)} loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />
                   <div>
                     {recipe.allergens?.length ? (
                       <span className={`recipe-allergen-badge ${profileAllergensFor(recipe).length ? "danger" : "information"}`}>
@@ -495,7 +506,7 @@ export function RecipeCatalog({
           {selected && (
             <Dialog.Content className="recipe-detail" aria-describedby={undefined}>
               <div className="recipe-detail-hero">
-                <img src={selected.photo?.url} alt={inFrench(selected.name)} onError={() => {setSelected(null); setRecipes(rows => rows.filter(r => r.slug !== selected.slug));}} />
+                <img src={selected.photo?.url} alt={inFrench(selected.name)} onError={event => { event.currentTarget.hidden = true; }} />
                 <button className="recipe-detail-close" onClick={() => setSelected(null)} aria-label="Fermer">
                   <X />
                 </button>
