@@ -8,6 +8,7 @@ export const muscleNames = {
   "avant-bras": "Avant-bras", abdominaux: "Abdominaux", dorsaux: "Dorsaux",
   trapèzes: "Trapèzes", lombaires: "Lombaires", fessiers: "Fessiers",
   quadriceps: "Quadriceps", "ischio-jambiers": "Ischio-jambiers", adducteurs: "Adducteurs", mollets: "Mollets",
+  abducteurs: "Abducteurs",
 };
 type Zone = keyof typeof muscleNames;
 export type AtlasItem = { zone: Zone; primary: boolean; count: number };
@@ -24,6 +25,7 @@ const hotspots: Array<{ zone: Zone; paths: string[] }> = [
   { zone: "fessiers", paths: ["M631 607 C661 581 722 585 755 620 L753 720 C716 750 656 739 628 703Z", "M755 620 C788 585 849 581 879 607 L882 703 C854 739 794 750 757 720Z"] },
   { zone: "quadriceps", paths: ["M161 594 C198 565 244 579 263 622 L256 756 C243 805 211 828 178 803 C153 755 148 660 161 594Z", "M337 622 C356 579 402 565 439 594 C452 660 447 755 422 803 C389 828 357 805 344 756Z"] },
   { zone: "adducteurs", paths: ["M266 594 C285 578 315 578 334 594 L340 704 C327 738 311 755 300 756 C289 755 273 738 260 704Z"] },
+  { zone: "abducteurs", paths: ["M145 570 C163 551 190 550 208 570 L190 694 C177 721 156 713 145 684Z", "M392 570 C410 550 437 551 455 570 L455 684 C444 713 423 721 410 694Z", "M610 594 C630 570 657 570 676 595 L665 706 C649 732 624 720 613 687Z", "M834 595 C853 570 880 570 900 594 L897 687 C886 720 861 732 845 706Z"] },
   { zone: "ischio-jambiers", paths: ["M637 722 C668 697 711 704 738 739 L730 875 C710 913 676 919 650 888 C631 843 626 767 637 722Z", "M772 739 C799 704 842 697 873 722 C884 767 879 843 860 888 C834 919 800 913 780 875Z"] },
   { zone: "mollets", paths: ["M157 821 C184 802 223 815 238 852 L231 1003 C215 1052 184 1059 160 1020 C145 967 143 872 157 821Z", "M362 852 C377 815 416 802 443 821 C457 872 455 967 440 1020 C416 1059 385 1052 369 1003Z", "M625 844 C652 820 694 831 713 871 L707 1026 C687 1062 655 1061 631 1020 C617 969 613 887 625 844Z", "M797 871 C816 831 858 820 885 844 C897 887 893 969 879 1020 C855 1061 823 1062 803 1026Z"] },
 ];

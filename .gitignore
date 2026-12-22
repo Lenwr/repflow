@@ -8,4 +8,10 @@ vite.config.js
 vite.config.d.ts
 .DS_Store
 *.log
+*.jks
+*.keystore
+*.p12
+keystore.properties
+android/app/google-services.json
 
+*.p8

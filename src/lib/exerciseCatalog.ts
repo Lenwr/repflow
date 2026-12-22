@@ -1,11 +1,17 @@
 export type CatalogExercise = {
   id: string;
   name: string;
+  englishName?: string;
+  sourceId?: string;
   equipment: string | null;
+  equipmentDetails?: string[];
   primaryMuscles: string[];
   secondaryMuscles: string[];
   instructions: string[];
   images: string[];
+  difficulty?: string;
+  trackingType?: string;
+  source?: string;
 };
 
 const sourceBase = "https://github.com/yuhonas/free-exercise-db";

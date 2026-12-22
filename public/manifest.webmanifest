@@ -1,0 +1,20 @@
+{
+  "name": "Repflow — Votre entraînement",
+  "short_name": "Repflow",
+  "description": "Votre application d’entraînement et de suivi sportif.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f6f1",
+  "theme_color": "#173d34",
+  "icons": [
+    {
+      "src": "/pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

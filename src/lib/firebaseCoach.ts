@@ -1,6 +1,6 @@
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp,
-  setDoc, updateDoc, where, writeBatch,
+  setDoc, updateDoc, where, writeBatch, runTransaction,
 } from "firebase/firestore";
 import { firebaseAuth, firestore } from "./firebase";
 
@@ -16,7 +16,7 @@ export async function acceptCoachInvite(token: string) {
   const data = invite.data();
   if (data.used || (data.expires_at && new Date(data.expires_at) < new Date())) throw new Error("Invitation invalide ou expirée.");
   const batch = writeBatch(firestore);
-  batch.set(doc(firestore, "coach_clients", `${data.coach_id}_${uid}`), { coach_id: data.coach_id, client_id: uid, status: "active", created_at: serverTimestamp() });
+  batch.set(doc(firestore, "coach_clients", `${data.coach_id}_${uid}`), { coach_id: data.coach_id, client_id: uid, invite_id: token, status: "active", created_at: serverTimestamp() });
   batch.update(invite.ref, { used: true, used_by: uid, used_at: serverTimestamp() });
   batch.set(doc(firestore, "profiles", uid), { role: "client" }, { merge: true });
   await batch.commit();
@@ -67,6 +67,20 @@ export async function createProgram(title: string) {
   return addDoc(collection(firestore, "programs"), { owner_id: uid, title, description: null, duration_weeks: 8, client_ids: {}, created_at: serverTimestamp() });
 }
 
+export async function deleteProgram(programId: string) {
+  const uid = firebaseAuth.currentUser?.uid;
+  if (!uid) throw new Error("Votre session a expiré.");
+  const [workouts, assignments] = await Promise.all([
+    getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", uid), where("program_id", "==", programId))),
+    getDocs(query(collection(firestore, "program_assignments"), where("assigned_by", "==", uid), where("program_id", "==", programId))),
+  ]);
+  const batch = writeBatch(firestore);
+  batch.delete(doc(firestore, "programs", programId));
+  workouts.docs.forEach((item) => batch.delete(item.ref));
+  assignments.docs.forEach((item) => batch.delete(item.ref));
+  await batch.commit();
+}
+
 export async function assignProgram(programId: string, clientId: string, startsOn: string) {
   const uid = firebaseAuth.currentUser?.uid;
   if (!uid) throw new Error("Votre session a expiré.");
@@ -86,7 +100,12 @@ export async function loadProgramEditor(programId: string) {
     getDoc(doc(firestore, "programs", programId)),
     getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", uid), where("program_id", "==", programId))),
   ]);
-  if (!program.exists()) throw new Error("Programme introuvable");
+  if (!program.exists()) {
+    const standalone = await getDoc(doc(firestore, "workouts", programId));
+    if (!standalone.exists()) throw new Error("Séance introuvable");
+    const data = standalone.data();
+    return { title: String(data.title ?? "Séance"), workouts: [{ id: standalone.id, title: data.title ?? "Séance", position: 0, estimated_minutes: data.estimated_minutes ?? 45, workout_blocks: data.workout_blocks ?? [], workout_exercises: data.workout_exercises ?? data.exercises ?? [] }] };
+  }
   return { title: String(program.data().title ?? "Programme"), workouts: workouts.docs.map((item) => {
     const data = item.data();
     return { id: item.id, title: data.title ?? "Séance", position: data.position ?? 0, estimated_minutes: data.estimated_minutes ?? 45, workout_blocks: data.workout_blocks ?? [], workout_exercises: data.workout_exercises ?? data.exercises ?? [] };
@@ -96,13 +115,32 @@ export async function loadProgramEditor(programId: string) {
 export async function createProgramWorkout(programId: string, title: string, position: number) {
   const uid = firebaseAuth.currentUser?.uid;
   if (!uid) throw new Error("Votre session a expiré.");
-  return addDoc(collection(firestore, "workouts"), { owner_id: uid, program_id: programId, client_ids: {}, title, position, estimated_minutes: 45, workout_blocks: [], workout_exercises: [], exercises: [], status: "planned", created_at: serverTimestamp() });
+  const program = await getDoc(doc(firestore, 'programs', programId));
+  if (!program.exists() || program.data().owner_id !== uid) throw new Error('Programme introuvable.');
+  return addDoc(collection(firestore, "workouts"), { owner_id: uid, program_id: programId, client_ids: program.data().client_ids ?? {}, title, position, duration: 45, subtitle: 'Séance du coach', day: '', estimated_minutes: 45, workout_blocks: [], workout_exercises: [], exercises: [], status: "planned", created_at: serverTimestamp() });
+}
+
+export async function createStandaloneWorkout(title: string) {
+  const uid = firebaseAuth.currentUser?.uid;
+  if (!uid) throw new Error("Votre session a expiré.");
+  return addDoc(collection(firestore, "workouts"), { owner_id: uid, title, client_ids: {}, workout_blocks: [], workout_exercises: [], exercises: [], status: "planned", estimated_minutes: 45, created_at: serverTimestamp(), standalone: true });
+}
+
+export async function assignStandaloneWorkout(workoutId: string, clientId: string) {
+  const uid = firebaseAuth.currentUser?.uid;
+  if (!uid) throw new Error("Votre session a expiré.");
+  await updateDoc(doc(firestore, "workouts", workoutId), { [`client_ids.${clientId}`]: true });
 }
 
 export async function addProgramExercise(workoutId: string, line: Record<string, unknown>) {
-  const ref = doc(firestore, "workouts", workoutId); const snapshot = await getDoc(ref);
-  const current = snapshot.data()?.workout_exercises ?? snapshot.data()?.exercises ?? [];
-  await updateDoc(ref, { workout_exercises: [...current, line], exercises: [...current, line], updated_at: serverTimestamp() });
+  const ref = doc(firestore, "workouts", workoutId);
+  await runTransaction(firestore, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error("Séance introuvable.");
+    const current = (snapshot.data().workout_exercises ?? snapshot.data().exercises ?? []) as Record<string, unknown>[];
+    const next = [...current, { ...line, position: current.length }];
+    transaction.update(ref, { workout_exercises: next, exercises: next, updated_at: serverTimestamp() });
+  });
 }
 
 export async function addProgramBlock(workoutId: string, block: Record<string, unknown>) {
@@ -119,7 +157,7 @@ export async function loadClientDetails(clientId: string) {
   if (!uid) throw new Error("Votre session a expiré.");
   const [profile, assignments, programs, workouts, logs, sets, notes] = await Promise.all([
     getDoc(doc(firestore, "profiles", clientId)),
-    getDocs(query(collection(firestore, "program_assignments"), where("client_id", "==", clientId))),
+    getDocs(query(collection(firestore, "program_assignments"), where("assigned_by", "==", uid), where("client_id", "==", clientId))),
     getDocs(query(collection(firestore, "programs"), where("owner_id", "==", uid))),
     getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", uid))),
     getDocs(query(collection(firestore, "workout_logs"), where("user_id", "==", clientId))),

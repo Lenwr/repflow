@@ -5,11 +5,13 @@ export interface Exercise {
   id: string;
   name: string;
   sets: number;
+  plan?: {kind: "normal" | "warmup" | "failure" | "drop"; load:string; reps:string}[];
   reps: string;
   load?: string;
   rest: number;
   muscle: string;
   done: number;
+  videoId?: string;
   imageUrl?: string;
   imageUrlEnd?: string;
   instructions?: string[];
@@ -43,4 +45,8 @@ export interface Client {
   adherence: number;
   alert?: string;
   trend: string;
+}
+
+export function plannedSet(exercise: Exercise, index: number) {
+  return exercise.plan?.[index] ?? {kind: "normal" as const, load: exercise.load ?? "", reps: exercise.reps};
 }

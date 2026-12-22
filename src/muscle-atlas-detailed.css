@@ -3,7 +3,7 @@
 .atlas-zoom { display: flex; gap: 6px; align-self: flex-end; margin-bottom: 10px; position: sticky; top: 8px; z-index: 3; }
 .atlas-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--green); }
 .atlas-zoom svg { width: 17px; }
-.atlas-canvas-scroll { width: 100%; max-height: 720px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 16px; background: white; }
+.atlas-canvas-scroll { width: 100%; max-height: 560px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 16px; background: white; }
 .atlas-canvas { position: relative; min-width: 100%; margin: auto; transition: width .18s ease; }
 .atlas-canvas img { display: block; width: 100%; height: auto; }
 .atlas-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -14,7 +14,7 @@
 .atlas-selection { display: grid; gap: 3px; margin-bottom: 14px; padding: 15px; border-radius: 14px; background: #173d34; color: white; }
 .atlas-selection span, .atlas-selection small { font-size: 10px; color: #c8d7d1; }
 .atlas-selection strong { font: 800 21px Manrope, sans-serif; }
-.atlas-muscles { grid-template-columns: 1fr; }
+.atlas-muscles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .atlas-muscles button { min-height: 58px; }
 .atlas-muscles b { overflow-wrap: anywhere; word-break: normal; }
 .anatomy-atlas .atlas-muscles button { --zone-color: #397968; }
@@ -31,6 +31,7 @@
 .anatomy-atlas .atlas-muscles button[data-zone="quadriceps"] { --zone-color: #efb72c; }
 .anatomy-atlas .atlas-muscles button[data-zone="ischio-jambiers"] { --zone-color: #dc7890; }
 .anatomy-atlas .atlas-muscles button[data-zone="adducteurs"] { --zone-color: #354d78; }
+.anatomy-atlas .atlas-muscles button[data-zone="abducteurs"] { --zone-color: #347f68; }
 .anatomy-atlas .atlas-muscles button[data-zone="mollets"] { --zone-color: #70459a; }
 .anatomy-atlas .atlas-muscles button i,
 .anatomy-atlas .atlas-muscles button i.support,

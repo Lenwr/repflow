@@ -1,0 +1,1379 @@
+[
+  {
+    "id": "wger-1748",
+    "name": "Abduction des hanches à la machine",
+    "englishName": "Machine Hip Abduction",
+    "aliases": [
+      "Machine Hip Abduction"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-12",
+    "name": "Adduction de hanche assise",
+    "englishName": "Seated Hip Adduction",
+    "aliases": [
+      "Seated Hip Adduction"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-246",
+    "name": "Barre au front à la barre EZ",
+    "englishName": "Skullcrusher SZ-bar",
+    "aliases": [
+      "Skullcrusher SZ-bar"
+    ],
+    "equipment": "e-z curl bar",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-245",
+    "name": "Barre au front aux haltères",
+    "englishName": "Skullcrusher Dumbbells",
+    "aliases": [
+      "Skullcrusher Dumbbells"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-584",
+    "name": "Curl au pupitre à un bras",
+    "englishName": "Single-arm Preacher Curl",
+    "aliases": [
+      "Single-arm Preacher Curl"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-91",
+    "name": "Curl biceps à la barre",
+    "englishName": "Biceps Curls With Barbell",
+    "aliases": [
+      "Biceps Curls With Barbell"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "biceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-95",
+    "name": "Curl biceps à la poulie",
+    "englishName": "Biceps Curl With Cable",
+    "aliases": [
+      "Biceps Curl With Cable"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-92",
+    "name": "Curl biceps avec haltères",
+    "englishName": "Biceps Curls With Dumbbell",
+    "aliases": [
+      "Biceps Curls With Dumbbell"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "biceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-275",
+    "name": "Curl marteau à la poulie",
+    "englishName": "Hammercurls on Cable",
+    "aliases": [
+      "Hammercurls on Cable"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [
+      "biceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-465",
+    "name": "Curls au pupitre",
+    "englishName": "Preacher Curls",
+    "aliases": [
+      "Preacher Curls"
+    ],
+    "equipment": "e-z curl bar",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1192",
+    "name": "Curls biceps alternés avec haltères",
+    "englishName": "Alternating Biceps Curls With Dumbbell",
+    "aliases": [
+      "Alternating Biceps Curls With Dumbbell"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-272",
+    "name": "Curls marteau",
+    "englishName": "Hammer Curls",
+    "aliases": [
+      "Hammer Curls"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "biceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-73",
+    "name": "Développé couché",
+    "englishName": "Bench Press",
+    "aliases": [
+      "Bench Press"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-75",
+    "name": "Développé couché avec haltères",
+    "englishName": "Benchpress Dumbbells",
+    "aliases": [
+      "Benchpress Dumbbells"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-543",
+    "name": "Développé épaules à la machine",
+    "englishName": "Shoulder Press, on Machine",
+    "aliases": [
+      "Shoulder Press, on Machine"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-566",
+    "name": "Développé épaules, barre",
+    "englishName": "Shoulder Press, Barbell",
+    "aliases": [
+      "Shoulder Press, Barbell"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-567",
+    "name": "Développé épaules, haltères",
+    "englishName": "Shoulder Press, Dumbbells",
+    "aliases": [
+      "Shoulder Press, Dumbbells"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-537",
+    "name": "Développé incliné - haltères",
+    "englishName": "Incline Bench Press - Dumbbell",
+    "aliases": [
+      "Incline Bench Press - Dumbbell"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-538",
+    "name": "Développé incliné à la barre",
+    "englishName": "Incline Bench Press - Barbell",
+    "aliases": [
+      "Incline Bench Press - Barbell"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-2623",
+    "name": "Développé incliné à la machine Legend",
+    "englishName": "Plate-Loaded Lat Pulldown",
+    "aliases": [
+      "Plate-Loaded Lat Pulldown"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "biceps",
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-687",
+    "name": "Développé militaire",
+    "englishName": "Overhead Press",
+    "aliases": [
+      "Overhead Press"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-194",
+    "name": "Dips",
+    "englishName": "Dips",
+    "aliases": [
+      "Dips"
+    ],
+    "equipment": "body only",
+    "primaryMuscles": [
+      "chest",
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1731",
+    "name": "Élévation frontale à la poulie",
+    "englishName": "Front Raise (Cable)",
+    "aliases": [
+      "Front Raise (Cable)"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-256",
+    "name": "Élévations frontales",
+    "englishName": "Front Raises",
+    "aliases": [
+      "Front Raises"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-348",
+    "name": "Élévations latérales",
+    "englishName": "Lateral Raises",
+    "aliases": [
+      "Lateral Raises"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1744",
+    "name": "Élévations latérales à la machine",
+    "englishName": "Machine Side Lateral Raises",
+    "aliases": [
+      "Machine Side Lateral Raises"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-82",
+    "name": "Élévations latérales buste penché",
+    "englishName": "Bent-over Lateral Raises",
+    "aliases": [
+      "Bent-over Lateral Raises"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-655",
+    "name": "Extension des avant-bras avec haltère",
+    "englishName": "Tricep Dumbbell Kickback",
+    "aliases": [
+      "Tricep Dumbbell Kickback"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-622",
+    "name": "Extension des mollets debout",
+    "englishName": "Standing Calf Raises",
+    "aliases": [
+      "Standing Calf Raises"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "calves"
+    ],
+    "secondaryMuscles": [
+      "calves"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-211",
+    "name": "Extension des triceps à l'haltère",
+    "englishName": "Dumbbell Triceps Extension",
+    "aliases": [
+      "Dumbbell Triceps Extension"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "chest"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-803",
+    "name": "Extension triceps à la poulie à un bras",
+    "englishName": "One Arm Triceps Extensions on Cable",
+    "aliases": [
+      "One Arm Triceps Extensions on Cable"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-590",
+    "name": "Extensions des mollets assis",
+    "englishName": "Sitting Calf Raises",
+    "aliases": [
+      "Sitting Calf Raises"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "calves"
+    ],
+    "secondaryMuscles": [
+      "calves"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-659",
+    "name": "Extensions des triceps à la poulie",
+    "englishName": "Triceps Extensions on Cable",
+    "aliases": [
+      "Triceps Extensions on Cable"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1480",
+    "name": "Extensions des triceps allongé",
+    "englishName": "Lying Triceps Extensions",
+    "aliases": [
+      "Lying Triceps Extensions"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "triceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-46",
+    "name": "Fentes debout à la barre",
+    "englishName": "Barbell Lunges Standing",
+    "aliases": [
+      "Barbell Lunges Standing"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-802",
+    "name": "Fentes marchées à la barre",
+    "englishName": "Barbell Lunges Walking",
+    "aliases": [
+      "Barbell Lunges Walking"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "glutes",
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "hamstrings",
+      "calves"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-206",
+    "name": "Fentes marchées avec haltères",
+    "englishName": "Dumbbell Lunges Walking",
+    "aliases": [
+      "Dumbbell Lunges Walking"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-205",
+    "name": "Fentes sur place avec haltères",
+    "englishName": "Dumbbell Lunges Standing",
+    "aliases": [
+      "Dumbbell Lunges Standing"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-375",
+    "name": "Hack squat à la machine",
+    "englishName": "Leg Press on Hackenschmidt Machine",
+    "aliases": [
+      "Leg Press on Hackenschmidt Machine"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1414",
+    "name": "Hack squats",
+    "englishName": "Hack Squats",
+    "aliases": [
+      "Hack Squats"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "hamstrings",
+      "calves",
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-570",
+    "name": "Haussement d'épaules",
+    "englishName": "Shoulder Shrug",
+    "aliases": [
+      "Shoulder Shrug"
+    ],
+    "equipment": "body only",
+    "primaryMuscles": [
+      "traps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-294",
+    "name": "Hip thrust",
+    "englishName": "Hip Thrust",
+    "aliases": [
+      "Hip Thrust"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-365",
+    "name": "Leg curl (allongé)",
+    "englishName": "Leg Curls (laying)",
+    "aliases": [
+      "Leg Curls (laying)"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "hamstrings"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-366",
+    "name": "Leg curl assis",
+    "englishName": "Leg Curls (sitting)",
+    "aliases": [
+      "Leg Curls (sitting)"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "hamstrings"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-367",
+    "name": "Leg curl debout",
+    "englishName": "Leg Curls (standing)",
+    "aliases": [
+      "Leg Curls (standing)"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "hamstrings"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-909",
+    "name": "Nordic curl inversé",
+    "englishName": "Reverse Nordic Curl",
+    "aliases": [
+      "Reverse Nordic Curl"
+    ],
+    "equipment": "body only",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes",
+      "abdominals"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1775",
+    "name": "Oiseau arrière à la machine pec deck",
+    "englishName": "Pec deck rear delt fly",
+    "aliases": [
+      "Pec deck rear delt fly"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-371",
+    "name": "Presse à cuisses",
+    "englishName": "Leg Press",
+    "aliases": [
+      "Leg Press"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "hamstrings",
+      "calves",
+      "glutes",
+      "quadriceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-374",
+    "name": "Presse à cuisses (large)",
+    "englishName": "Leg Presses (wide)",
+    "aliases": [
+      "Leg Presses (wide)"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-161",
+    "name": "Pullover avec haltère en travers du banc",
+    "englishName": "Cross-Bench Dumbbell Pullovers",
+    "aliases": [
+      "Cross-Bench Dumbbell Pullovers"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "lats",
+      "chest"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-380",
+    "name": "Rowing à la machine convergente",
+    "englishName": "Leverage Machine Iso Row",
+    "aliases": [
+      "Leverage Machine Iso Row"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1725",
+    "name": "Rowing assis (machine)",
+    "englishName": "Seated Row (Machine)",
+    "aliases": [
+      "Seated Row (Machine)"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1117",
+    "name": "Rowing assis à la poulie",
+    "englishName": "Seated Cable Row",
+    "aliases": [
+      "Seated Cable Row"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "biceps",
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-512",
+    "name": "Rowing assis, prise serrée",
+    "englishName": "Rowing seated, narrow grip",
+    "aliases": [
+      "Rowing seated, narrow grip"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-81",
+    "name": "Rowing avec haltères buste penché",
+    "englishName": "Bent Over Dumbbell Rows (Single Arm)",
+    "aliases": [
+      "Bent Over Dumbbell Rows (Single Arm)"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-83",
+    "name": "Rowing buste penché",
+    "englishName": "Bent Over Rowing",
+    "aliases": [
+      "Bent Over Rowing"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "biceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1304",
+    "name": "Rowing Meadows",
+    "englishName": "Meadows Row",
+    "aliases": [
+      "Meadows Row"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "lats",
+      "traps"
+    ],
+    "secondaryMuscles": [
+      "biceps",
+      "abdominals"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-448",
+    "name": "Rowing Pendlay",
+    "englishName": "Pendelay Rows",
+    "aliases": [
+      "Pendelay Rows"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "lats",
+      "traps"
+    ],
+    "secondaryMuscles": [
+      "biceps",
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-575",
+    "name": "Shrugs à la barre guidée",
+    "englishName": "Shrugs on Multipress",
+    "aliases": [
+      "Shrugs on Multipress"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "triceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-572",
+    "name": "Shrugs aux haltères",
+    "englishName": "Shrugs, Dumbbells",
+    "aliases": [
+      "Shrugs, Dumbbells"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-507",
+    "name": "Soulevé de terre roumain",
+    "englishName": "Romanian Deadlift",
+    "aliases": [
+      "Romanian Deadlift"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "hamstrings",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-630",
+    "name": "Soulevé de terre sumo",
+    "englishName": "Sumo Deadlift",
+    "aliases": [
+      "Sumo Deadlift"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "hamstrings",
+      "glutes",
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-184",
+    "name": "Soulevés de terre",
+    "englishName": "Deadlifts",
+    "aliases": [
+      "Deadlifts"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1593",
+    "name": "Split squat à la Smith machine",
+    "englishName": "Smith Machine Split Squat",
+    "aliases": [
+      "Smith Machine Split Squat"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "hamstrings",
+      "quadriceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-615",
+    "name": "Squat",
+    "englishName": "Squats",
+    "aliases": [
+      "Squats"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-341",
+    "name": "Squat à la barre guidée",
+    "englishName": "Squats on Multipress",
+    "aliases": [
+      "Squats on Multipress"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1747",
+    "name": "Squat à la machine Smith",
+    "englishName": "Smith machine squat",
+    "aliases": [
+      "Smith machine squat"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "glutes",
+      "quadriceps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-257",
+    "name": "Squat avant",
+    "englishName": "Front Squats",
+    "aliases": [
+      "Front Squats"
+    ],
+    "equipment": "barbell",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "abdominals"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1706",
+    "name": "Squats bulgares haltères",
+    "englishName": "Bulgarian Squat with Dumbbells",
+    "aliases": [
+      "Bulgarian Squat with Dumbbells"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "glutes",
+      "quadriceps"
+    ],
+    "secondaryMuscles": [
+      "hamstrings"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-222",
+    "name": "Tirage à la face (Face pull)",
+    "englishName": "Facepull",
+    "aliases": [
+      "Facepull"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "traps"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1928",
+    "name": "Tirage assis à poignée en V",
+    "englishName": "Seated V-Grip Row",
+    "aliases": [
+      "Seated V-Grip Row"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "lats",
+      "traps"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "biceps",
+      "abdominals",
+      "chest"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1726",
+    "name": "Tirage bras tendus (poulie)",
+    "englishName": "Straight-Arm Pulldown (Cable)",
+    "aliases": [
+      "Straight-Arm Pulldown (Cable)"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-349",
+    "name": "Tirage latéral à la poulie, à un bras",
+    "englishName": "Lateral Rows on Cable, One Armed",
+    "aliases": [
+      "Lateral Rows on Cable, One Armed"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-693",
+    "name": "Tirage menton, barre EZ",
+    "englishName": "Upright Row, SZ-bar",
+    "aliases": [
+      "Upright Row, SZ-bar"
+    ],
+    "equipment": "e-z curl bar",
+    "primaryMuscles": [
+      "shoulders",
+      "traps"
+    ],
+    "secondaryMuscles": [
+      "biceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-2669",
+    "name": "Tirage vertical à la machine à disques",
+    "englishName": "Bent Over Dumbbell Rows (Two Arms)",
+    "aliases": [
+      "Bent Over Dumbbell Rows (Two Arms)"
+    ],
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "lats",
+      "traps"
+    ],
+    "secondaryMuscles": [
+      "biceps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-355",
+    "name": "Tirage vertical à la poulie haute",
+    "englishName": "Lat Pull Down (Straight Back)",
+    "aliases": [
+      "Lat Pull Down (Straight Back)"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-1138",
+    "name": "Tirage vertical sur banc incliné",
+    "englishName": "Incline bench pulldown",
+    "aliases": [
+      "Incline bench pulldown"
+    ],
+    "equipment": "cable",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-475",
+    "name": "Tractions",
+    "englishName": "Pull-ups",
+    "aliases": [
+      "Pull-ups"
+    ],
+    "equipment": "body only",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "biceps",
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  },
+  {
+    "id": "wger-477",
+    "name": "Tractions assistées à la machine",
+    "englishName": "Pull Ups on Machine",
+    "aliases": [
+      "Pull Ups on Machine"
+    ],
+    "equipment": "machine",
+    "primaryMuscles": [
+      "lats"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "biceps",
+      "traps"
+    ],
+    "images": [],
+    "instructions": [],
+    "author": "Goulart"
+  }
+]

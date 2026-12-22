@@ -1,0 +1,495 @@
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 240ms;
+  --motion-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+.page {
+  animation: page-enter var(--motion-base) var(--motion-ease) both;
+}
+
+/* A transformed ancestor breaks fixed positioning in Android WebView. */
+.messages-page {
+  animation: none;
+  transform: none;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition:
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    opacity var(--motion-fast) ease,
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+button:active:not(:disabled) {
+  transform: scale(.975);
+}
+
+.sidebar nav button,
+.mobile-nav button,
+.icon-button,
+.atlas-muscles button,
+.atlas-reset,
+.catalog-guide-row,
+.training-card,
+.client-cards article,
+.program-grid article,
+.stat,
+.notification-panel button {
+  transition:
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-base) var(--motion-ease),
+    transform var(--motion-base) var(--motion-ease);
+}
+
+.atlas-selection,
+.notification-panel,
+.message-row,
+.catalog-guide {
+  animation: surface-enter var(--motion-base) var(--motion-ease) both;
+}
+
+.atlas-canvas img {
+  transition: opacity var(--motion-base) ease;
+}
+
+.atlas-hotspot:not(.inactive) {
+  transition: opacity var(--motion-fast) ease;
+}
+
+.modal-backdrop {
+  animation: backdrop-enter 180ms ease-out both;
+}
+
+.Toastify__toast {
+  transition: transform var(--motion-base) var(--motion-ease), opacity var(--motion-base) ease;
+}
+
+/* App-wide motion language */
+.topbar,
+.mobile-nav,
+.message-composer {
+  transition: background-color var(--motion-base) ease, box-shadow var(--motion-base) ease;
+}
+
+.mobile-drawer {
+  animation: drawer-enter 280ms var(--motion-ease) both;
+}
+
+.mobile-menu-backdrop {
+  animation: backdrop-enter 180ms ease-out both;
+}
+
+.next-card,
+.workout-preview,
+.exercise-live,
+.timer-card,
+.tool-config,
+.movement-guide-card,
+.messages-card,
+.settings-card,
+.chart-card,
+.detail-card,
+.muscle-groups-card,
+.atlas,
+.training-editor {
+  animation: card-enter 360ms var(--motion-ease) both;
+}
+
+.client-cards > article,
+.program-grid > article,
+.stats-grid > .stat,
+.coach-stats > .stat,
+.session-list-card,
+.history-row,
+.catalog-guide-row,
+.muscle-filter-result,
+.live-client-card {
+  animation: list-item-enter 320ms var(--motion-ease) both;
+}
+
+.client-cards > article:nth-child(2),
+.program-grid > article:nth-child(2),
+.stats-grid > .stat:nth-child(2),
+.coach-stats > .stat:nth-child(2),
+.session-list-card:nth-child(2),
+.history-row:nth-child(2) { animation-delay: 35ms; }
+.client-cards > article:nth-child(3),
+.program-grid > article:nth-child(3),
+.stats-grid > .stat:nth-child(3),
+.coach-stats > .stat:nth-child(3),
+.session-list-card:nth-child(3),
+.history-row:nth-child(3) { animation-delay: 70ms; }
+.client-cards > article:nth-child(4),
+.program-grid > article:nth-child(4),
+.stats-grid > .stat:nth-child(4),
+.session-list-card:nth-child(4),
+.history-row:nth-child(4) { animation-delay: 105ms; }
+
+.tool-tabs button,
+.session-source-tabs button,
+.equipment-filter,
+.atlas-switch button,
+.efforts button {
+  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease);
+}
+
+.tool-tabs button.selected,
+.session-source-tabs button.active,
+.atlas-switch button[aria-pressed="true"],
+.efforts button.selected {
+  animation: selection-pop 240ms var(--motion-ease);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+}
+
+.unread-badge,
+.count-pill,
+.live-indicator i {
+  animation: badge-pop 300ms var(--motion-ease) both;
+}
+
+.modal-backdrop + [role="dialog"]:not(.recipe-detail, .community-recipe-detail, .community-recipe-editor),
+.import-modal,
+.exercise-guide-dialog,
+.confirm-dialog,
+.video-call-dialog {
+  animation: dialog-enter 260ms var(--motion-ease) both;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled),
+  .secondary:hover:not(:disabled),
+  .icon-button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(23, 61, 52, .12);
+  }
+
+  .atlas-muscles button:hover,
+  .catalog-guide-row:hover,
+  .notification-panel button:hover {
+    transform: translateX(4px);
+  }
+
+  .training-card:hover,
+  .client-cards article:hover,
+  .program-grid article:hover,
+  .stat:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgba(23, 61, 52, .08);
+  }
+}
+
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes surface-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawer-enter {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes card-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes list-item-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes selection-pop {
+  0% { transform: scale(.94); }
+  70% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badge-pop {
+  from { opacity: 0; transform: scale(.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes dialog-enter {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(.97); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .native-app .import-modal,
+  .native-app .exercise-guide-dialog,
+  .native-app .confirm-dialog,
+  .native-app .advice-dialog,
+  .native-app .video-call-dialog {
+    top: calc(env(safe-area-inset-top, 0px) + 10px)!important;
+    right: 12px!important;
+    bottom: auto!important;
+    left: 12px!important;
+    width: auto!important;
+    max-width: none!important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px)!important;
+    margin: 0!important;
+    transform: none!important;
+    animation: none!important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Identité sportive : mouvement court, directionnel et lisible */
+.page-title h1,
+.welcome h1,
+.social-heading h1 {
+  position: relative;
+  width: fit-content;
+}
+
+.page-title h1::after,
+.welcome h1::after,
+.social-heading h1::after {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 4px;
+  margin-top: 9px;
+  border-radius: 99px;
+  background: var(--lime);
+  transform-origin: left;
+  animation: sprint-line 520ms 120ms var(--motion-ease) both;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 14px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--lime);
+}
+
+.next-card,
+.progress-insight,
+.activity-step-card,
+.challenge-intro {
+  position: relative;
+  isolation: isolate;
+}
+
+.next-card::after,
+.progress-insight::after,
+.activity-step-card::after,
+.challenge-intro::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -45%;
+  left: -35%;
+  width: 34%;
+  height: 190%;
+  opacity: .16;
+  transform: rotate(18deg);
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  animation: energy-sweep 900ms 280ms ease-out both;
+  pointer-events: none;
+}
+
+.next-art > svg {
+  animation: athlete-float 3.2s ease-in-out infinite;
+}
+
+.streak svg {
+  transform-origin: center bottom;
+  animation: flame-beat 2.2s ease-in-out infinite;
+}
+
+.session-progress > i span,
+.table-row i span,
+.activity-progress i,
+.challenge-progress span,
+.challenge-progress i,
+.social-mini-challenge em,
+.rank-next-level::after {
+  transform-origin: left;
+  animation: progress-sprint 720ms 180ms var(--motion-ease) both;
+}
+
+.ring,
+.activity-ring,
+.focus-progress,
+.rank-medal {
+  animation: score-ring-enter 520ms var(--motion-ease) both;
+}
+
+.chart span {
+  transform-origin: bottom;
+  animation: chart-rise 650ms var(--motion-ease) both;
+}
+.chart span:nth-child(2) { animation-delay: 55ms; }
+.chart span:nth-child(3) { animation-delay: 110ms; }
+.chart span:nth-child(4) { animation-delay: 165ms; }
+.chart span:nth-child(5) { animation-delay: 220ms; }
+.chart span:nth-child(6) { animation-delay: 275ms; }
+
+.social-post,
+.recipe-card,
+.challenge-card,
+.weekly-my-rank,
+.weekly-top-five,
+.activity-history article,
+.recipe-shopping-panel li {
+  animation: sport-card-enter 420ms var(--motion-ease) both;
+}
+
+.social-post:nth-of-type(2),
+.recipe-card:nth-child(2),
+.challenge-card:nth-child(2) { animation-delay: 45ms; }
+.social-post:nth-of-type(3),
+.recipe-card:nth-child(3),
+.challenge-card:nth-child(3) { animation-delay: 90ms; }
+.recipe-card:nth-child(4),
+.challenge-card:nth-child(4) { animation-delay: 135ms; }
+
+.challenge-card.completed {
+  animation: sport-card-enter 420ms var(--motion-ease) both, victory-glow 720ms 450ms ease-out both;
+}
+
+.set-row.checked button,
+.challenge-done,
+.video-available-badge,
+.recipe-allergen-badge.danger {
+  animation: achievement-pop 360ms var(--motion-ease) both;
+}
+
+.mobile-nav button.nav-active svg,
+.sidebar nav button.nav-active svg {
+  animation: nav-kick 320ms var(--motion-ease) both;
+}
+
+.mobile-nav button.nav-active,
+.sidebar nav button.nav-active {
+  font-weight: 800;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .social-post:hover,
+  .recipe-card:hover,
+  .challenge-card:hover,
+  .weekly-top-five:hover,
+  .weekly-my-rank:hover {
+    transform: translateY(-4px);
+    border-color: rgba(37, 79, 66, .24);
+    box-shadow: 0 16px 38px rgba(23, 61, 52, .12);
+  }
+
+  .social-post-image,
+  .recipe-card > img {
+    transition: transform 520ms var(--motion-ease), filter 300ms ease;
+  }
+
+  .social-post:hover .social-post-image,
+  .recipe-card:hover > img {
+    transform: scale(1.035);
+    filter: saturate(1.06);
+  }
+}
+
+@keyframes sprint-line {
+  from { opacity: 0; transform: scaleX(0); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes energy-sweep {
+  from { opacity: 0; transform: translateX(0) rotate(18deg); }
+  35% { opacity: .16; }
+  to { opacity: 0; transform: translateX(430%) rotate(18deg); }
+}
+
+@keyframes athlete-float {
+  0%, 100% { transform: rotate(-20deg) translateY(0); }
+  50% { transform: rotate(-17deg) translateY(-8px); }
+}
+
+@keyframes flame-beat {
+  0%, 100% { transform: scale(1) rotate(-2deg); }
+  50% { transform: scale(1.1) rotate(3deg); }
+}
+
+@keyframes progress-sprint {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes score-ring-enter {
+  from { opacity: 0; transform: scale(.76) rotate(-14deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes chart-rise {
+  from { opacity: .3; transform: scaleY(.08); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes sport-card-enter {
+  from { opacity: 0; transform: translateY(16px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes victory-glow {
+  0% { box-shadow: 0 0 0 0 rgba(223, 245, 109, 0); }
+  45% { box-shadow: 0 0 0 8px rgba(223, 245, 109, .3); }
+  100% { box-shadow: 0 12px 30px rgba(14, 50, 42, .06); }
+}
+
+@keyframes achievement-pop {
+  0% { transform: scale(.72); }
+  65% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes nav-kick {
+  0% { transform: translateY(3px) scale(.9); }
+  60% { transform: translateY(-2px) scale(1.1); }
+  100% { transform: translateY(0) scale(1); }
+}

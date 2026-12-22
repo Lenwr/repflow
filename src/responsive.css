@@ -1,93 +1,589 @@
 /* Shared layout and touch sizing, loaded after component styles. */
-:root { --accent: #dff56d; --accent-dark: #254f42; }
-button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, a:focus-visible { outline: 3px solid #658d78; outline-offset: 3px; }
-input, select, textarea { min-width: 0; max-width: 100%; }
-img { max-width: 100%; }
-.page { width: 100%; }
-.page h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.18; }
-.page p { line-height: 1.6; }
-.page-title { max-width: 720px; }
-.section-title, .welcome-actions, .meta, .program-tags, .timer-actions { flex-wrap: wrap; }
-.section-title > *, .session-list-card > *, .catalog-guide-row > div,
-.live-title > *, .muscle-groups-card > *, .two-col > * { min-width: 0; }
-.catalog-guide-row b, .live-title h3, .session-list-card h3 { overflow-wrap: anywhere; }
-.primary, .secondary, .body-view-toggle button, .catalog-pagination button { min-height: 44px; }
-.muscle-groups-card { grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); }
-.muscle-groups-images { grid-template-columns: minmax(0, 1fr); }
-.muscle-groups-card img { height: auto; max-height: none; }
-.import-modal, .exercise-guide-dialog, .confirm-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
-.auth-layout, .auth-panel, .onboarding { min-height: 100svh; }
-.auth-panel form { min-width: 0; }
-.auth-panel input, .auth-panel select { min-height: 48px; }
-.auth-panel label { font-size: 13px; }
-.auth-switch, .demo-link { min-height: 44px; font-size: 13px; }
+:root {
+  --accent: #dff56d;
+  --accent-dark: #254f42;
+}
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #658d78;
+  outline-offset: 3px;
+}
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+img {
+  max-width: 100%;
+}
+.page {
+  width: 100%;
+}
+.page h1 {
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.18;
+}
+.page p {
+  line-height: 1.6;
+}
+.page-title {
+  max-width: 720px;
+}
+.section-title,
+.welcome-actions,
+.meta,
+.program-tags,
+.timer-actions {
+  flex-wrap: wrap;
+}
+.section-title > *,
+.session-list-card > *,
+.catalog-guide-row > div,
+.live-title > *,
+.muscle-groups-card > *,
+.two-col > * {
+  min-width: 0;
+}
+.catalog-guide-row b,
+.live-title h3,
+.session-list-card h3 {
+  overflow-wrap: anywhere;
+}
+.primary,
+.secondary,
+.body-view-toggle button,
+.catalog-pagination button {
+  min-height: 44px;
+}
+.muscle-groups-card {
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+}
+.muscle-groups-images {
+  grid-template-columns: minmax(0, 1fr);
+}
+.muscle-groups-card img {
+  height: auto;
+  max-height: none;
+}
+.import-modal,
+.exercise-guide-dialog,
+.confirm-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.auth-layout,
+.auth-panel,
+.onboarding {
+  min-height: 100svh;
+}
+.auth-panel form {
+  min-width: 0;
+}
+.auth-panel input,
+.auth-panel select {
+  min-height: 48px;
+}
+.auth-panel label {
+  font-size: 13px;
+}
+.auth-switch,
+.demo-link {
+  min-height: 44px;
+  font-size: 13px;
+}
 
 @media (max-width: 1100px) {
-  .client-cards, .program-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .editor-grid, .tool-layout, .movement-guide-card { grid-template-columns: minmax(0, 1fr); }
+  .client-cards,
+  .program-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editor-grid,
+  .tool-layout,
+  .movement-guide-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 900px) {
-  main { padding-bottom: 0; }
-  .topbar { height: auto; min-height: 68px; padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); gap: 8px; }
-  .top-actions { gap: 8px; }
-  .mobile-menu-button, .icon-button, .avatar.small { width: 44px; height: 44px; flex-shrink: 0; }
-  .mobile-drawer { overflow-y: auto; overscroll-behavior: contain; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
-  .mobile-drawer-head > button { width: 44px; height: 44px; }
-  .page { padding: 28px 20px max(32px, env(safe-area-inset-bottom)); }
-  .auth-panel { padding: 32px 24px; }
-  .muscle-groups-card { grid-template-columns: minmax(0, 1fr); }
-  .toast { bottom: max(16px, env(safe-area-inset-bottom)); }
+  main {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-nav {
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(66px + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: start;
+    padding: 5px 5px env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid rgba(23, 61, 52, 0.1);
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: 0 -8px 28px rgba(23, 61, 52, 0.08);
+    backdrop-filter: blur(16px);
+  }
+  .mobile-nav button {
+    position: relative;
+    min-width: 0;
+    height: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #7d8984;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .mobile-nav button.nav-active {
+    color: var(--green);
+    background: #f0f5e8;
+  }
+  .nutrition-quick-wrap {
+    position: relative;
+    min-width: 0;
+  }
+  .nutrition-quick-wrap > .mobile-nav-item,
+  .nutrition-quick-wrap > button {
+    width: 100%;
+  }
+  .nutrition-quick-menu {
+    position: absolute;
+    z-index: 45;
+    left: 50%;
+    bottom: 68px;
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid rgba(23, 61, 52, 0.1);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.98);
+    box-shadow: 0 16px 40px rgba(13, 46, 38, 0.22);
+    transform: translateX(-50%);
+    animation: nutritionQuickIn 0.18s ease-out;
+  }
+  .nutrition-quick-menu::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-right: 1px solid rgba(23, 61, 52, 0.1);
+    border-bottom: 1px solid rgba(23, 61, 52, 0.1);
+    transform: translateX(-50%) rotate(45deg);
+  }
+  .nutrition-quick-menu button {
+    width: 76px;
+    height: 76px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 0;
+    border-radius: 14px;
+    background: #f3f6ed;
+    color: var(--green);
+    font-size: 10px;
+  }
+  .nutrition-quick-menu button span {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 11px;
+    background: var(--green);
+    color: var(--lime);
+  }
+  .nutrition-quick-menu button svg {
+    width: 19px;
+    height: 19px;
+  }
+  .nutrition-quick-menu button b {
+    font-size: 10px;
+  }
+  .mobile-nav button.nav-active::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    width: 28px;
+    height: 3px;
+    border-radius: 0 0 4px 4px;
+    background: var(--lime);
+  }
+  .mobile-nav button > svg,
+  .mobile-nav-icon > svg {
+    width: 21px;
+    height: 21px;
+  }
+  .mobile-nav-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .mobile-nav-icon i {
+    position: absolute;
+    top: -6px;
+    right: -10px;
+    min-width: 16px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: #e95f4d;
+    color: white;
+    font:
+      800 8px/1 Manrope,
+      sans-serif;
+  }
+  html,
+  body,
+  #root {
+    overscroll-behavior: none;
+  }
+  body {
+    overflow-x: hidden;
+  }
+  main {
+    padding-top: 68px;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .topbar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 68px;
+    min-height: 68px;
+    padding: 10px max(12px, env(safe-area-inset-right)) 10px
+      max(12px, env(safe-area-inset-left));
+    gap: 8px;
+    transform: translateZ(0);
+    will-change: transform;
+  }
+  .native-app .topbar {
+    top: env(safe-area-inset-top, 0px);
+  }
+  .mobile-nav {
+    position: fixed;
+    transform: translateZ(0);
+    will-change: transform;
+    overscroll-behavior: none;
+  }
+  .top-actions {
+    gap: 8px;
+  }
+  .mobile-menu-button,
+  .icon-button,
+  .avatar.small {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+  .mobile-drawer {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: max(24px, env(safe-area-inset-top));
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .mobile-drawer-head > button {
+    width: 44px;
+    height: 44px;
+  }
+  .page {
+    padding: 28px 20px max(32px, env(safe-area-inset-bottom));
+  }
+  .auth-panel {
+    padding: 32px 24px;
+  }
+  .muscle-groups-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toast {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes nutritionQuickIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 @media (max-width: 600px) {
-  input, select, textarea { font-size: 16px; }
-  .page { padding: 24px 16px max(32px, env(safe-area-inset-bottom)); }
-  .auth-panel { padding: 28px 20px !important; }
-  .auth-panel h2 { font-size: 28px; }
-  .onboarding { padding: 16px; align-items: start; }
-  .onboard-card { padding: 24px 20px; }
-  .onboard-card h1 { font-size: clamp(28px, 8vw, 36px); }
-  .role-card { padding: 14px 12px; gap: 10px; }
-  .role-card p { font-size: 13px; line-height: 1.5; }
-  .role-card b { font-size: 15px; }
-  .welcome, .page-actions, .workout-head, .danger-zone { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
-  .welcome-actions { display: flex; flex-direction: column; align-items: stretch; }
-  .page-actions > .primary, .workout-head .session-time { width: 100%; margin-top: 0; }
-  .client-cards, .program-grid, .two-col, .client-detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .next-copy, .timer-card, .tool-config, .workout-preview, .two-col > section, .chart-card { padding: 20px 16px; }
-  .exercise-live { padding: 0; }
-  .weekly { flex-wrap: wrap; gap: 16px; }
-  .edit-exercise-row { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; }
-  .edit-exercise-row > :first-child { grid-column: 1 / -1; }
-  .session-list-card { grid-template-columns: 44px minmax(0, 1fr); padding: 16px; gap: 12px; }
-  .session-list-card .secondary, .session-list-card .delete-session { grid-column: 1 / -1; grid-row: auto; width: 100%; }
-  .catalog-guide-row { flex-direction: column; gap: 10px; padding-block: 16px; }
-  .catalog-guide-row > span { font-size: 13px; }
-  .catalog-pagination { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 8px; }
-  .catalog-pagination button { flex-shrink: 0; min-width: 44px; }
-  .import-modal, .exercise-guide-dialog, .confirm-dialog { width: calc(100% - 24px); padding: 20px 16px; max-height: calc(100dvh - 24px); }
-  .modal-actions { flex-wrap: wrap; gap: 10px; }
-  .modal-actions > button { flex: 1 1 120px; }
-  .exercise-guide-images { grid-template-columns: minmax(0, 1fr); }
-  .set-header, .set-row { grid-template-columns: 26px minmax(0, 1fr) 54px 54px 36px; padding-inline: 8px; gap: 4px; }
-  .set-row input { padding-inline: 2px; min-height: 44px; }
-  .set-row button { width: 36px; height: 44px; border-radius: 10px; }
-  .muscle-groups-card { padding: 16px; }
-  .muscle-filter-result { align-items: flex-start; flex-wrap: wrap; }
-  .muscle-filter-result button { width: 100%; margin-left: 0; padding: 7px 0 0; text-align: left; }
-  .toast { left: 12px; right: 12px; }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .page {
+    padding: 24px 16px max(32px, env(safe-area-inset-bottom));
+  }
+  .auth-panel {
+    padding: 28px 20px !important;
+  }
+  .auth-panel h2 {
+    font-size: 28px;
+  }
+  .onboarding {
+    padding: 16px;
+    align-items: start;
+  }
+  .onboard-card {
+    padding: 24px 20px;
+  }
+  .onboard-card h1 {
+    font-size: clamp(28px, 8vw, 36px);
+  }
+  .role-card {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  .role-card p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .role-card b {
+    font-size: 15px;
+  }
+  .welcome,
+  .page-actions,
+  .workout-head,
+  .danger-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .welcome-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .page-actions > .primary,
+  .workout-head .session-time {
+    width: 100%;
+    margin-top: 0;
+  }
+  .client-cards,
+  .program-grid,
+  .two-col,
+  .client-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .next-copy,
+  .timer-card,
+  .tool-config,
+  .workout-preview,
+  .two-col > section,
+  .chart-card {
+    padding: 20px 16px;
+  }
+  .exercise-live {
+    padding: 0;
+  }
+  .weekly {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .edit-exercise-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+  }
+  .edit-exercise-row > :first-child {
+    grid-column: 1 / -1;
+  }
+  .session-list-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: 16px;
+    gap: 12px;
+  }
+  .session-list-card .secondary,
+  .session-list-card .delete-session {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    width: 100%;
+  }
+  .catalog-guide-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-areas:
+      "thumb content"
+      "thumb action";
+    align-items: start;
+    gap: 5px 12px;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(23, 61, 52, 0.05);
+  }
+  .catalog-guide-row .catalog-guide-thumb {
+    grid-area: thumb;
+    width: 52px;
+    height: 52px;
+  }
+  .catalog-guide-row > div {
+    grid-area: content;
+    width: 100%;
+    min-width: 0;
+  }
+  .catalog-guide-row b {
+    display: flex;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  .catalog-guide-row small {
+    line-height: 1.4;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .catalog-guide-row > span {
+    grid-area: action;
+    justify-self: start;
+    font-size: 13px;
+  }
+  .catalog-pagination {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .catalog-pagination button {
+    flex-shrink: 0;
+    min-width: 44px;
+  }
+  .import-modal,
+  .exercise-guide-dialog,
+  .confirm-dialog {
+    width: calc(100% - 24px);
+    padding: 20px 16px;
+    max-height: calc(100dvh - 24px);
+  }
+  .modal-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .modal-actions > button {
+    flex: 1 1 120px;
+  }
+  .exercise-guide-images {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .set-header,
+  .set-row {
+    grid-template-columns: 26px minmax(0, 1fr) 54px 54px 36px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .set-row input {
+    padding-inline: 2px;
+    min-height: 44px;
+  }
+  .set-row button {
+    width: 36px;
+    height: 44px;
+    border-radius: 10px;
+  }
+  .muscle-groups-card {
+    padding: 16px;
+  }
+  .muscle-filter-result {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .muscle-filter-result button {
+    width: 100%;
+    margin-left: 0;
+    padding: 7px 0 0;
+    text-align: left;
+  }
+  .toast {
+    left: 12px;
+    right: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Native safe areas: keep content clear of the Android/iOS system bars. */
+.native-app body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.native-app body::before {
+  content: "";
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #173d34;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .native-app .mobile-nav {
+    height: calc(66px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
 }
 
 /* Live workout: switch the desktop table to touch-friendly cards. */
 @media (max-width: 900px) {
-  .exercise-stack { gap: 20px; }
-  .exercise-live { border-radius: 18px; box-shadow: 0 8px 24px rgba(23, 61, 52, .06); }
-  .live-title { grid-template-columns: 48px minmax(0, 1fr) 44px; padding: 18px 16px; align-items: start; }
-  .live-title > button:last-child { width: 44px; height: 44px; display: grid; place-items: center; }
-  .set-header { display: none; }
+  .exercise-stack {
+    gap: 20px;
+  }
+  .exercise-live {
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(23, 61, 52, 0.06);
+  }
+  .live-title {
+    grid-template-columns: 48px minmax(0, 1fr) 44px;
+    padding: 18px 16px;
+    align-items: start;
+  }
+  .live-title > button:last-child {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+  }
+  .set-header {
+    display: none;
+  }
   .set-row {
     display: grid;
     grid-template-columns: 38px minmax(0, 1fr) minmax(0, 1fr);
@@ -99,21 +595,73 @@ img { max-width: 100%; }
     padding: 16px;
     align-items: center;
   }
-  .set-row > b { grid-area: number; align-self: start; padding-top: 2px; font-size: 15px; }
-  .set-row > span { grid-area: planned; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-  .set-entry { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .set-entry.load-entry { grid-area: load; }
-  .set-entry.reps-entry { grid-area: reps; }
-  .set-entry small { display: block; color: var(--muted); font-size: 10px; font-weight: 700; }
-  .set-row .set-entry input { width: 100%; min-height: 48px; padding: 10px; text-align: left; font-size: 16px; }
-  .set-status { grid-area: status; min-width: 0; justify-content: space-between; padding-top: 2px; }
-  .set-status > span { font-size: 12px; }
-  .set-row .set-status button { width: auto; min-width: 104px; height: 48px; border-radius: 12px; }
-  .rest-note { padding: 14px 16px; font-size: 12px; }
+  .set-row > b {
+    grid-area: number;
+    align-self: start;
+    padding-top: 2px;
+    font-size: 15px;
+  }
+  .set-row > span {
+    grid-area: planned;
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .set-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .set-entry.load-entry {
+    grid-area: load;
+  }
+  .set-entry.reps-entry {
+    grid-area: reps;
+  }
+  .set-entry small {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .set-row .set-entry input {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px;
+    text-align: left;
+    font-size: 16px;
+  }
+  .set-status {
+    grid-area: status;
+    min-width: 0;
+    justify-content: space-between;
+    padding-top: 2px;
+  }
+  .set-status > span {
+    font-size: 12px;
+  }
+  .set-row .set-status button {
+    width: auto;
+    min-width: 104px;
+    height: 48px;
+    border-radius: 12px;
+  }
+  .rest-note {
+    padding: 14px 16px;
+    font-size: 12px;
+  }
 }
 
 @media (min-width: 901px) {
-  .set-entry { display: contents; }
-  .set-entry > small { display: none; }
-  .set-header, .set-row { grid-template-columns: 50px minmax(180px, 1fr) 85px 85px 150px; }
+  .set-entry {
+    display: contents;
+  }
+  .set-entry > small {
+    display: none;
+  }
+  .set-header,
+  .set-row {
+    grid-template-columns: 50px minmax(180px, 1fr) 85px 85px 150px;
+  }
 }

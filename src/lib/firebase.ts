@@ -3,6 +3,7 @@ import { getAnalytics, isSupported } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? "AIzaSyBmXFyQT515zcHxQsRa_caq3swE5KY_MyU",
@@ -18,6 +19,7 @@ export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseC
 export const firebaseAuth = getAuth(firebaseApp);
 export const firestore = getFirestore(firebaseApp);
 export const firebaseFunctions = getFunctions(firebaseApp, "europe-west1");
+export const firebaseStorage = getStorage(firebaseApp);
 
 // Analytics is optional and must not prevent the app from starting in unsupported browsers.
 export const firebaseAnalytics = isSupported().then((supported) =>

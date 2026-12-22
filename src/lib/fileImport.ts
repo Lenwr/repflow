@@ -55,10 +55,32 @@ export async function extractWorkoutText(
       );
     }
     const result = pages.join("\n").trim();
-    if (!result)
-      throw new Error(
-        "Ce PDF semble être scanné. Exportez sa page en JPEG/PNG pour utiliser la reconnaissance visuelle.",
-      );
+    if (!result) {
+      onProgress("PDF scanné détecté — lancement de la reconnaissance…");
+      const { recognize } = await import("tesseract.js");
+      const scannedPages: string[] = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        onProgress(`OCR du PDF — page ${pageNumber}/${pdf.numPages}`);
+        const page = await pdf.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 1.5 });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const context = canvas.getContext("2d");
+        if (!context) continue;
+        await page.render({ canvasContext: context, viewport }).promise;
+        const recognized = await recognize(canvas, "fra+eng", {
+          logger: (event) => {
+            if (event.status === "recognizing text") {
+              onProgress(`OCR du PDF — page ${pageNumber}/${pdf.numPages} · ${Math.round((event.progress ?? 0) * 100)}%`);
+            }
+          },
+        });
+        if (recognized.data.text.trim()) scannedPages.push(recognized.data.text.trim());
+      }
+      if (!scannedPages.length) throw new Error("Aucun texte détecté dans ce PDF.");
+      return scannedPages.join("\n");
+    }
     return result;
   }
   if (file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(lower)) {

@@ -1,5 +1,8 @@
+import { plannedSet } from "../types";
 import {
+  addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -13,12 +16,42 @@ import {
 } from "firebase/firestore";
 import { firestore } from "./firebase";
 import type { Workout } from "../types";
+import { normalizeWorkout } from './workoutModel';
 
 export type WorkoutListItem = {
+  ownerId?: string;
   programId: string;
   createdAt: string;
   workout: Workout;
 };
+export type PlannedWorkout = { id: string; date: string; workoutId: string; title: string; phase?: "normal" | "deload"; completed_at?: unknown };
+
+export async function loadPlannedWorkouts(userId: string, month: string) {
+  const result = await getDocs(query(collection(firestore, "planned_workouts"), where("user_id", "==", userId), where("month", "==", month)));
+  return result.docs.map((item) => ({ id: item.id, ...item.data() } as PlannedWorkout));
+}
+
+export async function planWorkout(userId: string, workout: Workout, date: string, phase: "normal" | "deload" = "normal") {
+  const month = date.slice(0, 7);
+  await setDoc(doc(firestore, "planned_workouts", `${userId}_${date}`), { user_id: userId, workoutId: workout.id, title: workout.title, date, month, phase, created_at: serverTimestamp() });
+}
+
+export async function planWorkoutForClient(clientId: string, workout: Workout, date: string, phase: "normal" | "deload" = "normal") {
+  const month = date.slice(0, 7);
+  await setDoc(doc(firestore, "planned_workouts", `${clientId}_${date}`), { user_id: clientId, workoutId: workout.id, title: workout.title, date, month, phase, created_at: serverTimestamp() });
+}
+
+export async function unplanWorkout(id: string) {
+  await deleteDoc(doc(firestore, "planned_workouts", id));
+}
+
+export async function markPlannedWorkoutCompleted(userId: string, workoutId: string, date: string) {
+  const result = await getDocs(query(collection(firestore, "planned_workouts"), where("user_id", "==", userId)));
+  const candidates = result.docs.filter((item) => item.data().workoutId === workoutId && !item.data().completed_at);
+  const planned = candidates.find((item) => item.data().date === date)
+    ?? candidates.filter((item) => item.data().date <= date).sort((a, b) => String(b.data().date).localeCompare(String(a.data().date)))[0];
+  if (planned) await updateDoc(planned.ref, { completed_at: serverTimestamp() });
+}
 
 type FirestoreWorkout = Workout & {
   owner_id: string;
@@ -27,30 +60,84 @@ type FirestoreWorkout = Workout & {
 };
 
 export async function loadNextFirebaseWorkout(userId: string): Promise<Workout | null> {
-  const result = await getDocs(query(
-    collection(firestore, "workouts"),
-    where("owner_id", "==", userId),
+  const [owned, assigned] = await Promise.all([
+    getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", userId))),
+    getDocs(query(collection(firestore, "workouts"), where(`client_ids.${userId}`, "==", true))),
+  ]);
+  const row = owned.docs[0] ?? assigned.docs[0];
+  return row ? normalizeWorkout(row.id, row.data()) : null;
+}
+
+export async function loadLatestWorkoutPerformance(userId: string, workoutId: string) {
+  const logs = await getDocs(query(
+    collection(firestore, "workout_logs"),
+    where("user_id", "==", userId),
+    where("workout_id", "==", workoutId),
   ));
-  const row = result.docs[0]?.data() as FirestoreWorkout | undefined;
-  return row ? { ...row, status: row.status ?? "next" } : null;
+  const latest = logs.docs
+    .sort((a, b) => String(b.data().completed_at ?? b.data().created_at ?? "").localeCompare(String(a.data().completed_at ?? a.data().created_at ?? "")))[0];
+  if (!latest) return {};
+  const sets = await getDocs(query(
+    collection(firestore, "set_logs"),
+    where("user_id", "==", userId),
+    where("workout_log_id", "==", latest.id),
+  ));
+  const performance: Record<string, Record<number, { load: string; reps: string }>> = {};
+  sets.docs.forEach((item) => {
+    const data = item.data();
+    const exerciseId = String(data.workout_exercise_id ?? "");
+    if (!exerciseId) return;
+    performance[exerciseId] ??= {};
+    performance[exerciseId][Math.max(0, Number(data.set_number ?? 1) - 1)] = {
+      load: data.load == null ? "" : String(data.load),
+      reps: data.reps == null ? "" : String(data.reps),
+    };
+  });
+  return performance;
 }
 
 export async function loadFirebaseWorkouts(userId: string) {
-  const result = await getDocs(query(
-    collection(firestore, "workouts"),
-    where("owner_id", "==", userId),
-  ));
-  return result.docs
+  const [owned, assigned] = await Promise.all([
+    getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", userId))),
+    getDocs(query(collection(firestore, "workouts"), where(`client_ids.${userId}`, "==", true))),
+  ]);
+  const docs = [...owned.docs, ...assigned.docs.filter((item) => !owned.docs.some((ownedItem) => ownedItem.id === item.id))];
+  return docs
     .map((snapshot) => {
       const data = snapshot.data() as FirestoreWorkout & { program_id?: string; created_at?: { toDate?: () => Date } };
       const createdAt = data.created_at?.toDate?.()?.toISOString() ?? new Date().toISOString();
       return {
+        ownerId: data.owner_id,
         programId: data.program_id ?? snapshot.id,
         createdAt,
-        workout: { ...data, id: snapshot.id, status: data.status ?? "planned" } as Workout,
+        workout: normalizeWorkout(snapshot.id, data),
       };
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function createPersonalWorkout(userId: string, title: string, exercises: Workout["exercises"]) {
+  const data = {
+    owner_id: userId,
+    client_ids: {},
+    title: title.trim(),
+    subtitle: "Séance personnelle",
+    duration: Math.max(15, Math.ceil(exercises.reduce((sum, exercise) => sum + exercise.sets * (45 + exercise.rest), 0) / 60 / 5) * 5),
+    estimated_minutes: Math.max(15, Math.ceil(exercises.reduce((sum, exercise) => sum + exercise.sets * (45 + exercise.rest), 0) / 60 / 5) * 5),
+    day: "",
+    status: "planned",
+    standalone: true,
+    exercises,
+    workout_exercises: exercises,
+    created_at: serverTimestamp(),
+  };
+  const ref = await addDoc(collection(firestore, "workouts"), data);
+  return {
+    ownerId: userId,
+    programId: ref.id,
+    createdAt: new Date().toISOString(),
+    workout: normalizeWorkout(ref.id, data),
+  };
 }
 
 export async function deleteFirebaseWorkout(programId: string, workoutId: string) {
@@ -72,6 +159,7 @@ export async function updateFirebaseWorkout(
   await updateDoc(doc(firestore, "workouts", workoutId), {
     title: title.trim(),
     exercises,
+    workout_exercises: exercises,
     updated_at: serverTimestamp(),
   });
 }
@@ -105,6 +193,25 @@ export async function loadFirebaseProgress(userId: string) {
     .sort((a, b) => String(b.completed_at ?? "").localeCompare(String(a.completed_at ?? "")));
 }
 
+export async function loadExerciseProgress(userId: string) {
+  const [logs, sets, workouts] = await Promise.all([
+    getDocs(query(collection(firestore, "workout_logs"), where("user_id", "==", userId))),
+    getDocs(query(collection(firestore, "set_logs"), where("user_id", "==", userId))),
+    getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", userId))),
+  ]);
+  const names = new Map<string, string>();
+  workouts.docs.forEach((item) => (item.data().exercises ?? []).forEach((exercise: { id?: string; name?: string }) => { if (exercise.id && exercise.name) names.set(exercise.id, exercise.name); }));
+  const logsById = new Map(logs.docs.map((item) => [item.id, item.data()]));
+  const grouped = new Map<string, { name: string; bestLoad: number; bestReps: number; volume: number; sessions: Set<string>; lastDate: string }>();
+  sets.docs.forEach((item) => {
+    const data = item.data(); const log = logsById.get(data.workout_log_id); const name = names.get(data.workout_exercise_id) ?? "Exercice";
+    const current = grouped.get(name) ?? { name, bestLoad: 0, bestReps: 0, volume: 0, sessions: new Set<string>(), lastDate: "" };
+    const load = Number(data.load) || 0; const reps = Number(data.reps) || 0; const date = String(log?.completed_at ?? "");
+    current.bestLoad = Math.max(current.bestLoad, load); current.bestReps = Math.max(current.bestReps, reps); current.volume += load * reps; current.sessions.add(data.workout_log_id); current.lastDate = date > current.lastDate ? date : current.lastDate; grouped.set(name, current);
+  });
+  return [...grouped.values()].map((item) => ({ ...item, sessions: item.sessions.size })).sort((a, b) => b.volume - a.volume);
+}
+
 export async function saveFirebaseWorkout(
   userId: string,
   workout: Workout,
@@ -132,8 +239,8 @@ export async function saveFirebaseWorkout(
       workout_log_id: log.id,
       workout_exercise_id: exercise.id,
       set_number: index + 1,
-      reps: Number.parseInt(exercise.performed?.[index]?.reps ?? exercise.reps, 10) || null,
-      load: Number.parseFloat(exercise.performed?.[index]?.load ?? exercise.load ?? "") || null,
+      reps: Number.parseInt(exercise.performed?.[index]?.reps ?? plannedSet(exercise,index).reps, 10) || null,
+      load: Number.parseFloat(exercise.performed?.[index]?.load ?? plannedSet(exercise,index).load) || null,
       completed: true,
       created_at: serverTimestamp(),
       });

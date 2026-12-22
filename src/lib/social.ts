@@ -1,0 +1,301 @@
+import type { SharedSession } from "./feed";
+import {
+  addDoc,
+  runTransaction,
+  writeBatch,
+  increment,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  type DocumentData,
+  type QuerySnapshot,
+} from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { firebaseStorage, firestore } from "./firebase";
+
+export type PublicProfile = {
+  id: string;
+  user_id: string;
+  display_name: string;
+  bio: string;
+  sport: string;
+  level: string;
+  goal: string;
+  avatar_url: string;
+  enabled: boolean;
+};
+export type SocialPost = {
+  id: string;
+  author_id: string;
+  author_name: string;
+  author_avatar: string;
+  kind: "training" | "record" | "nutrition" | "note";
+  text: string;
+  sport?: string;
+  image_url?: string;
+  created_at?: { toDate?: () => Date };
+  like_count: number;
+  session?: SharedSession;
+};
+const docs = <T,>(snapshot: QuerySnapshot<DocumentData>) =>
+  snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as T);
+export async function loadPublicProfile(userId: string) {
+  const snap = await getDoc(doc(firestore, "public_profiles", userId));
+  return snap.exists()
+    ? ({ id: snap.id, ...snap.data() } as PublicProfile)
+    : null;
+}
+export async function savePublicProfile(
+  userId: string,
+  input: Omit<PublicProfile, "id" | "user_id">,
+) {
+  await setDoc(
+    doc(firestore, "public_profiles", userId),
+    { ...input, user_id: userId, updated_at: serverTimestamp() },
+    { merge: true },
+  );
+}
+export async function loadPublicProfiles() {
+  return docs<PublicProfile>(
+    await getDocs(
+      query(
+        collection(firestore, "public_profiles"),
+        where("enabled", "==", true),
+      ),
+    ),
+  );
+}
+export async function loadSocialPosts() {
+  return docs<SocialPost>(await getDocs(collection(firestore, "social_posts")));
+}
+export async function createSocialPost(
+  userId: string,
+  profile: PublicProfile,
+  kind: SocialPost["kind"],
+  text: string,
+  image?: File | null,
+  session?: SharedSession,
+) {
+  const postRef = doc(collection(firestore, "social_posts"));
+  let imageUrl = "";
+  if (image) {
+    const safeName = image.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const imageRef = ref(
+      firebaseStorage,
+      `social_posts/${userId}/${postRef.id}/${crypto.randomUUID()}-${safeName}`,
+    );
+    await uploadBytes(imageRef, image, { contentType: image.type });
+    imageUrl = await getDownloadURL(imageRef);
+  }
+  await setDoc(postRef, {
+    author_id: userId,
+    author_name: profile.display_name,
+    author_avatar: profile.avatar_url || "",
+    sport: profile.sport || "Musculation",
+    image_url: imageUrl,
+    kind,
+    text: text.trim(),
+    like_count: 0,
+    ...(session ? { session } : {}),
+    created_at: serverTimestamp(),
+  });
+}
+export async function deleteSocialPost(postId: string) {
+  await deleteDoc(doc(firestore, "social_posts", postId));
+}
+export async function loadFollowing(userId: string) {
+  const snap = await getDocs(
+    query(
+      collection(firestore, "social_follows"),
+      where("follower_id", "==", userId),
+    ),
+  );
+  return new Map(snap.docs.map((d) => [String(d.data().following_id), d.id]));
+}
+export async function followUser(userId: string, targetId: string) {
+  const id = `${userId}_${targetId}`;
+  await setDoc(doc(firestore, "social_follows", id), {
+    follower_id: userId,
+    following_id: targetId,
+    created_at: serverTimestamp(),
+  });
+  return id;
+}
+export async function unfollowUser(id: string) {
+  await deleteDoc(doc(firestore, "social_follows", id));
+}
+export async function loadPostLikes(userId: string) {
+  const snap = await getDocs(
+    query(
+      collection(firestore, "social_likes"),
+      where("user_id", "==", userId),
+    ),
+  );
+  return new Map(snap.docs.map((d) => [String(d.data().post_id), d.id]));
+}
+export async function likePost(userId: string, postId: string) {
+  const id = `${userId}_${postId}`;
+  const batch = writeBatch(firestore);
+  batch.update(doc(firestore, "social_posts", postId), {
+    like_count: increment(1),
+  });
+  batch.set(doc(firestore, "social_likes", id), {
+    counted: true,
+    user_id: userId,
+    post_id: postId,
+    created_at: serverTimestamp(),
+  });
+  await batch.commit();
+  return id;
+}
+export async function unlikePost(id: string) {
+  return runTransaction(firestore, async (tx) => {
+    const ref = doc(firestore, "social_likes", id);
+    const like = await tx.get(ref);
+    if (!like.exists()) return false;
+    tx.delete(ref);
+    if (like.data().counted)
+      tx.update(doc(firestore, "social_posts", like.data().post_id), {
+        like_count: increment(-1),
+      });
+    return !!like.data().counted;
+  });
+}
+export async function loadBlocks(userId: string) {
+  const snap = await getDocs(
+    query(
+      collection(firestore, "social_blocks"),
+      where("blocker_id", "==", userId),
+    ),
+  );
+  return new Map(snap.docs.map((d) => [String(d.data().blocked_id), d.id]));
+}
+export async function blockUser(userId: string, targetId: string) {
+  const id = `${userId}_${targetId}`;
+  await setDoc(doc(firestore, "social_blocks", id), {
+    blocker_id: userId,
+    blocked_id: targetId,
+    created_at: serverTimestamp(),
+  });
+  return id;
+}
+export async function reportPost(
+  userId: string,
+  post: SocialPost,
+  reason: string,
+) {
+  await addDoc(collection(firestore, "content_reports"), {
+    reporter_id: userId,
+    content_type: "post",
+    content_id: post.id,
+    content_author_id: post.author_id,
+    reason,
+    status: "open",
+    created_at: serverTimestamp(),
+  });
+}
+export type ChallengeParticipant = {
+  id: string;
+  challenge_id: string;
+  user_id: string;
+  display_name: string;
+  progress: number;
+  target: number;
+  joined_at?: unknown;
+  updated_at?: unknown;
+};
+export type WeeklyScore = {
+  id: string;
+  user_id: string;
+  display_name: string;
+  avatar_url: string;
+  sport: string;
+  week_id: string;
+  points: number;
+  workouts: number;
+  minutes: number;
+  sets: number;
+  completed_challenges: number;
+  level: "Bronze" | "Argent" | "Or" | "Platine";
+  enabled: boolean;
+  updated_at?: unknown;
+};
+export async function saveWeeklyScore(
+  userId: string,
+  score: Omit<WeeklyScore, "id" | "user_id" | "updated_at">,
+) {
+  const id = `${score.week_id}_${userId}`;
+  await setDoc(
+    doc(firestore, "weekly_scores", id),
+    { ...score, user_id: userId, updated_at: serverTimestamp() },
+    { merge: true },
+  );
+}
+export async function loadWeeklyScores(weekId: string) {
+  const snapshot = await getDocs(
+    query(
+      collection(firestore, "weekly_scores"),
+      where("week_id", "==", weekId),
+    ),
+  );
+  return docs<WeeklyScore>(snapshot)
+    .filter((score) => score.enabled)
+    .sort((a, b) => b.points - a.points || b.workouts - a.workouts);
+}
+export async function loadMyChallengeParticipations(userId: string) {
+  return docs<ChallengeParticipant>(
+    await getDocs(
+      query(
+        collection(firestore, "challenge_participants"),
+        where("user_id", "==", userId),
+      ),
+    ),
+  );
+}
+export async function loadChallengeParticipants(challengeId: string) {
+  return docs<ChallengeParticipant>(
+    await getDocs(
+      query(
+        collection(firestore, "challenge_participants"),
+        where("challenge_id", "==", challengeId),
+      ),
+    ),
+  );
+}
+export async function joinChallenge(
+  userId: string,
+  displayName: string,
+  challengeId: string,
+  target: number,
+) {
+  const id = `${challengeId}_${userId}`;
+  await setDoc(doc(firestore, "challenge_participants", id), {
+    challenge_id: challengeId,
+    user_id: userId,
+    display_name: displayName,
+    progress: 0,
+    target,
+    joined_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  });
+  return id;
+}
+export async function updateChallengeProgress(
+  participantId: string,
+  progress: number,
+) {
+  await updateDoc(doc(firestore, "challenge_participants", participantId), {
+    progress,
+    updated_at: serverTimestamp(),
+  });
+}
+export async function leaveChallenge(participantId: string) {
+  await deleteDoc(doc(firestore, "challenge_participants", participantId));
+}

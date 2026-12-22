@@ -1,0 +1,1384 @@
+import {
+  orderFeed,
+  validSession,
+  type SharedSession,
+  type FeedMode,
+} from "./lib/feed";
+import { SessionPost, Discussion } from "./FeedWidgets";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Ban,
+  Award,
+  Bookmark,
+  CalendarDays,
+  Crown,
+  Dumbbell,
+  Flag,
+  Heart,
+  ImagePlus,
+  Medal,
+  MessageCircle,
+  Plus,
+  Search,
+  Share2,
+  ShieldCheck,
+  Trophy,
+  TimerReset,
+  TrendingUp,
+  Utensils,
+  UserPlus,
+  UsersRound,
+  X,
+} from "lucide-react";
+import { firebaseAuth } from "./lib/firebase";
+import {
+  blockUser,
+  createSocialPost,
+  deleteSocialPost,
+  followUser,
+  likePost,
+  loadBlocks,
+  loadFollowing,
+  loadPostLikes,
+  loadPublicProfile,
+  loadPublicProfiles,
+  loadSocialPosts,
+  loadWeeklyScores,
+  joinChallenge,
+  leaveChallenge,
+  loadChallengeParticipants,
+  loadMyChallengeParticipations,
+  reportPost,
+  savePublicProfile,
+  saveWeeklyScore,
+  unfollowUser,
+  unlikePost,
+  updateChallengeProgress,
+  type ChallengeParticipant,
+  type PublicProfile,
+  type SocialPost,
+  type WeeklyScore,
+} from "./lib/social";
+import { loadFirebaseProgress } from "./lib/firestoreWorkouts";
+import { confirmAction, notify, reportError } from "./lib/feedback";
+import "./community.css";
+
+const kindLabels = {
+  training: "Entraînement",
+  record: "Record",
+  nutrition: "Nutrition",
+  note: "Discussion",
+};
+const sportOptions = [
+  "Musculation",
+  "Calisthénie",
+  "CrossFit",
+  "Fitness",
+  "Running",
+  "Cyclisme",
+  "Football",
+  "Basketball",
+  "Boxe",
+  "Arts martiaux",
+  "Natation",
+  "Yoga",
+  "Haltérophilie",
+  "Powerlifting",
+  "Hyrox",
+  "Autre",
+];
+const kindIcons = {
+  training: Dumbbell,
+  record: TrendingUp,
+  nutrition: Utensils,
+  note: MessageCircle,
+};
+const postDate = (post: SocialPost) => {
+  const date = post.created_at?.toDate?.();
+  if (!date) return "À l’instant";
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+};
+const localDateKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const scoreLevel = (points: number): WeeklyScore["level"] =>
+  points >= 1800
+    ? "Platine"
+    : points >= 1000
+      ? "Or"
+      : points >= 500
+        ? "Argent"
+        : "Bronze";
+const challenges = [
+  {
+    id: "week-3",
+    title: "3 séances cette semaine",
+    description: "Réalisez trois séances entre lundi et dimanche.",
+    target: 3,
+    unit: "séances",
+    icon: CalendarDays,
+  },
+  {
+    id: "month-12",
+    title: "12 séances ce mois-ci",
+    description: "Construisez une régularité durable sur le mois.",
+    target: 12,
+    unit: "séances",
+    icon: Trophy,
+  },
+  {
+    id: "sets-100",
+    title: "100 séries ce mois-ci",
+    description: "Cumulez cent séries validées, à votre rythme.",
+    target: 100,
+    unit: "séries",
+    icon: Medal,
+  },
+  {
+    id: "minutes-300",
+    title: "300 minutes actives",
+    description: "Cumulez cinq heures d’entraînement ce mois-ci.",
+    target: 300,
+    unit: "minutes",
+    icon: TimerReset,
+  },
+] as const;
+export function Community({
+  draft,
+  clearDraft,
+}: {
+  draft?: SharedSession;
+  clearDraft: () => void;
+}) {
+  const [mode, setMode] = useState<FeedMode>("Pour toi");
+  const [pendingLikes, setPendingLikes] = useState(new Set<string>());
+  const [loading, setLoading] = useState(!!firebaseAuth.currentUser);
+  const [failed, setFailed] = useState(false);
+  const user = firebaseAuth.currentUser;
+  const [tab, setTab] = useState<"feed" | "discover" | "challenges">("feed");
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [profiles, setProfiles] = useState<PublicProfile[]>([]);
+  const [posts, setPosts] = useState<SocialPost[]>([]);
+  const [following, setFollowing] = useState<Map<string, string>>(new Map());
+  const [likes, setLikes] = useState<Map<string, string>>(new Map());
+  const [savedPosts, setSavedPosts] = useState<Set<string>>(
+    () =>
+      new Set(JSON.parse(localStorage.getItem("repflow:saved-posts") || "[]")),
+  );
+  const [blocks, setBlocks] = useState<Map<string, string>>(new Map());
+  const [participations, setParticipations] = useState<ChallengeParticipant[]>(
+    [],
+  );
+  const [leaderboards, setLeaderboards] = useState<
+    Record<string, ChallengeParticipant[]>
+  >({});
+  const [weeklyScores, setWeeklyScores] = useState<WeeklyScore[]>([]);
+  const [myWeeklyScore, setMyWeeklyScore] = useState<WeeklyScore | null>(null);
+  const [query, setQuery] = useState("");
+  const [sportFilter, setSportFilter] = useState("Tous");
+  const [postText, setPostText] = useState(draft ? "Séance terminée !" : "");
+  const [postImage, setPostImage] = useState<File | null>(null);
+  const [postImagePreview, setPostImagePreview] = useState("");
+  const [kind, setKind] = useState<SocialPost["kind"]>("training");
+  const [busy, setBusy] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    display_name: user?.displayName || "",
+    bio: "",
+    sport: "Musculation",
+    level: "Intermédiaire",
+    goal: "Progression",
+    avatar_url: user?.photoURL || "",
+    enabled: true,
+  });
+  const refresh = async () => {
+    if (!user) return;
+    const [
+      me,
+      people,
+      nextPosts,
+      nextFollowing,
+      nextLikes,
+      nextBlocks,
+      joined,
+      workoutLogs,
+      ...boards
+    ] = await Promise.all([
+      loadPublicProfile(user.uid),
+      loadPublicProfiles(),
+      loadSocialPosts(),
+      loadFollowing(user.uid),
+      loadPostLikes(user.uid),
+      loadBlocks(user.uid),
+      loadMyChallengeParticipations(user.uid),
+      loadFirebaseProgress(user.uid),
+      ...challenges.map((challenge) => loadChallengeParticipants(challenge.id)),
+    ]);
+    setProfile(me);
+    setProfiles(people);
+    setPosts(nextPosts);
+    setFollowing(nextFollowing);
+    setLikes(nextLikes);
+    setBlocks(nextBlocks);
+    const now = new Date();
+    const weekStart = new Date(now);
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const weekly = workoutLogs.filter(
+      (log) =>
+        log.completed_at && new Date(String(log.completed_at)) >= weekStart,
+    );
+    const monthly = workoutLogs.filter(
+      (log) =>
+        log.completed_at && new Date(String(log.completed_at)) >= monthStart,
+    );
+    const progressById: Record<string, number> = {
+      "week-3": weekly.length,
+      "month-12": monthly.length,
+      "sets-100": monthly.reduce(
+        (sum, log) => sum + (log.set_logs?.length ?? 0),
+        0,
+      ),
+      "minutes-300": Math.round(
+        monthly.reduce((sum, log) => sum + (log.duration_seconds || 0), 0) / 60,
+      ),
+    };
+    const synced = joined.map((item) => ({
+      ...item,
+      progress: progressById[item.challenge_id] ?? 0,
+    }));
+    setParticipations(synced);
+    await Promise.all(
+      synced
+        .filter((item, index) => item.progress !== joined[index].progress)
+        .map((item) => updateChallengeProgress(item.id, item.progress)),
+    );
+    setLeaderboards(
+      Object.fromEntries(
+        challenges.map((challenge, index) => [
+          challenge.id,
+          (boards[index] ?? [])
+            .map((item) =>
+              item.user_id === user.uid
+                ? { ...item, progress: progressById[challenge.id] ?? 0 }
+                : item,
+            )
+            .sort((a, b) => b.progress - a.progress),
+        ]),
+      ),
+    );
+    const daily = new Map<
+      string,
+      { sessions: number; minutes: number; sets: number }
+    >();
+    weekly.forEach((log) => {
+      const date = new Date(String(log.completed_at));
+      const key = localDateKey(date);
+      const current = daily.get(key) ?? { sessions: 0, minutes: 0, sets: 0 };
+      current.sessions += 1;
+      current.minutes += Math.round((log.duration_seconds || 0) / 60);
+      current.sets += log.set_logs?.length ?? 0;
+      daily.set(key, current);
+    });
+    const weeklyMinutes = [...daily.values()].reduce(
+      (sum, day) => sum + day.minutes,
+      0,
+    );
+    const weeklySets = [...daily.values()].reduce(
+      (sum, day) => sum + day.sets,
+      0,
+    );
+    const completedChallenges = synced.filter(
+      (item) => item.progress >= item.target,
+    ).length;
+    const activityPoints = [...daily.values()].reduce(
+      (sum, day) =>
+        sum +
+        Math.min(day.sessions, 2) * 100 +
+        Math.floor(Math.min(day.minutes, 120) / 30) * 30 +
+        Math.min(50, Math.floor(day.sets / 5) * 5),
+      0,
+    );
+    const points =
+      activityPoints +
+      completedChallenges * 300 +
+      (weekly.length >= 3 ? 150 : 0);
+    const weekId = localDateKey(weekStart);
+    const weeklyScorePayload = {
+      display_name: me?.display_name || user.displayName || "Membre Repflow",
+      avatar_url: me?.avatar_url || user.photoURL || "",
+      sport: me?.sport || "Musculation",
+      week_id: weekId,
+      points,
+      workouts: weekly.length,
+      minutes: weeklyMinutes,
+      sets: weeklySets,
+      completed_challenges: completedChallenges,
+      level: scoreLevel(points),
+      enabled: Boolean(me?.enabled),
+    } as const;
+    setMyWeeklyScore({
+      id: `${weekId}_${user.uid}`,
+      user_id: user.uid,
+      ...weeklyScorePayload,
+    });
+    try {
+      await saveWeeklyScore(user.uid, weeklyScorePayload);
+      setWeeklyScores(await loadWeeklyScores(weekId));
+    } catch {
+      setWeeklyScores([]);
+    }
+    if (me)
+      setProfileForm({
+        display_name: me.display_name,
+        bio: me.bio,
+        sport: me.sport,
+        level: me.level,
+        goal: me.goal,
+        avatar_url: me.avatar_url,
+        enabled: me.enabled,
+      });
+  };
+  useEffect(() => {
+    void refresh()
+      .catch((e) => {
+        setFailed(true);
+        reportError(e);
+      })
+      .finally(() => setLoading(false));
+  }, [user?.uid]);
+  const visibleProfiles = useMemo(
+    () =>
+      profiles.filter(
+        (p) =>
+          p.user_id !== user?.uid &&
+          !blocks.has(p.user_id) &&
+          [p.display_name, p.sport, p.level, p.goal]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      ),
+    [profiles, query, blocks, user?.uid],
+  );
+  const visiblePosts = useMemo(
+    () =>
+      orderFeed(
+        posts
+          .filter(
+            (p) =>
+              !blocks.has(p.author_id) &&
+              profiles.some(
+                (profile) => profile.user_id === p.author_id && profile.enabled,
+              ),
+          )
+          .filter((post) => {
+            if (sportFilter === "Tous") return true;
+            const author = profiles.find(
+              (item) => item.user_id === post.author_id,
+            );
+            return (
+              (post.sport || author?.sport || "Musculation") === sportFilter
+            );
+          }),
+        mode,
+        following,
+        profile?.sport,
+        user?.uid,
+      ),
+    [
+      posts,
+      blocks,
+      profiles,
+      sportFilter,
+      mode,
+      following,
+      profile?.sport,
+      user?.uid,
+    ],
+  );
+  const saveProfile = async () => {
+    if (!user || !profileForm.display_name.trim()) return;
+    setBusy(true);
+    try {
+      await savePublicProfile(user.uid, profileForm);
+      await refresh();
+      setEditingProfile(false);
+      notify(
+        profileForm.enabled
+          ? "Profil public enregistré"
+          : "Profil public désactivé",
+      );
+    } catch (e) {
+      reportError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const publish = async () => {
+    if (!user || !profile?.enabled || !postText.trim()) return;
+    setBusy(true);
+    try {
+      if (draft && !validSession(draft))
+        return notify(
+          "Cette séance ne peut pas être partagée. Retirez-la ou vérifiez les séries.",
+        );
+      await createSocialPost(
+        user.uid,
+        profile,
+        kind,
+        postText,
+        postImage,
+        draft,
+      );
+      clearDraft();
+      setMode("Pour toi");
+      setSportFilter("Tous");
+      setPostText("");
+      setPostImage(null);
+      if (postImagePreview) URL.revokeObjectURL(postImagePreview);
+      setPostImagePreview("");
+      await refresh();
+      notify("Publication ajoutée au fil");
+    } catch (e) {
+      reportError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choosePostImage = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return notify("Choisissez une image");
+    if (file.size > 8 * 1024 * 1024)
+      return notify("L’image doit faire moins de 8 Mo");
+    if (postImagePreview) URL.revokeObjectURL(postImagePreview);
+    setPostImage(file);
+    setPostImagePreview(URL.createObjectURL(file));
+  };
+  const toggleFollow = async (target: string) => {
+    if (!user) return;
+    const id = following.get(target);
+    if (id) {
+      await unfollowUser(id);
+      setFollowing((v) => {
+        const n = new Map(v);
+        n.delete(target);
+        return n;
+      });
+    } else {
+      const next = await followUser(user.uid, target);
+      setFollowing((v) => new Map(v).set(target, next));
+    }
+  };
+  const toggleLike = async (postId: string) => {
+    if (!user || pendingLikes.has(postId)) return;
+    setPendingLikes((v) => new Set(v).add(postId));
+    try {
+      const id = likes.get(postId);
+      let delta = 1;
+      if (id) {
+        delta = (await unlikePost(id)) ? -1 : 0;
+        setLikes((v) => {
+          const n = new Map(v);
+          n.delete(postId);
+          return n;
+        });
+      } else {
+        const next = await likePost(user.uid, postId);
+        setLikes((v) => new Map(v).set(postId, next));
+      }
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, like_count: Math.max(0, (p.like_count || 0) + delta) }
+            : p,
+        ),
+      );
+    } catch (error) {
+      reportError(error);
+    } finally {
+      setPendingLikes((v) => {
+        const n = new Set(v);
+        n.delete(postId);
+        return n;
+      });
+    }
+  };
+  const block = async (target: string) => {
+    if (
+      !user ||
+      !(await confirmAction(
+        "Bloquer ce membre ? Ses publications ne seront plus affichées.",
+        "Bloquer",
+      ))
+    )
+      return;
+    const id = await blockUser(user.uid, target);
+    setBlocks((v) => new Map(v).set(target, id));
+    notify("Membre bloqué");
+  };
+  const report = async (post: SocialPost) => {
+    if (!user) return;
+    const reason = window.prompt("Pourquoi signalez-vous cette publication ?");
+    if (!reason?.trim()) return;
+    await reportPost(user.uid, post, reason.trim());
+    notify("Signalement envoyé");
+  };
+  const sharePost = async (post: SocialPost) => {
+    const text = `${post.author_name} sur Repflow — ${post.text}`;
+    if (navigator.share) await navigator.share({ title: "Repflow", text });
+    else {
+      await navigator.clipboard.writeText(text);
+      notify("Publication copiée");
+    }
+  };
+  const toggleSavedPost = (postId: string) => {
+    setSavedPosts((current) => {
+      const next = new Set(current);
+      if (next.has(postId)) next.delete(postId);
+      else next.add(postId);
+      localStorage.setItem("repflow:saved-posts", JSON.stringify([...next]));
+      return next;
+    });
+  };
+  const join = async (challenge: (typeof challenges)[number]) => {
+    if (!user || !profile?.enabled) {
+      setEditingProfile(true);
+      notify("Activez votre profil public pour participer.");
+      return;
+    }
+    try {
+      await joinChallenge(
+        user.uid,
+        profile.display_name,
+        challenge.id,
+        challenge.target,
+      );
+      await refresh();
+      notify("Défi rejoint");
+    } catch (error) {
+      reportError(error);
+    }
+  };
+  const leave = async (participant: ChallengeParticipant) => {
+    if (
+      !(await confirmAction(
+        "Quitter ce défi ? Votre progression ne sera plus affichée.",
+        "Quitter",
+      ))
+    )
+      return;
+    try {
+      await leaveChallenge(participant.id);
+      await refresh();
+      notify("Défi quitté");
+    } catch (error) {
+      reportError(error);
+    }
+  };
+  const myWeeklyRank =
+    weeklyScores.findIndex((score) => score.user_id === user?.uid) + 1;
+  const nextLevel = !myWeeklyScore
+    ? { name: "Argent", target: 500 }
+    : myWeeklyScore.points < 500
+      ? { name: "Argent", target: 500 }
+      : myWeeklyScore.points < 1000
+        ? { name: "Or", target: 1000 }
+        : myWeeklyScore.points < 1800
+          ? { name: "Platine", target: 1800 }
+          : null;
+  return (
+    <div className="page social-page">
+      <div className="social-heading">
+        <div>
+          <span className="eyebrow">COMMUNAUTÉ REPFLOW</span>
+          <h1>Ensemble, on progresse.</h1>
+          <p>
+            Découvrez des sportifs, partagez vos réussites et gardez le contrôle
+            de vos données.
+          </p>
+        </div>
+        <div className="social-heading-actions">
+          <button className="primary" onClick={() => setTab("discover")}>
+            <Search /> Découvrir des sportifs
+          </button>
+          <button
+            className="secondary"
+            onClick={() => setEditingProfile((v) => !v)}
+          >
+            <ShieldCheck /> Profil public
+          </button>
+        </div>
+      </div>
+      {(!profile?.enabled || editingProfile) && (
+        <section className="public-profile-editor">
+          <div>
+            <h2>
+              {profile ? "Gérer mon profil public" : "Créer mon profil public"}
+            </h2>
+            <p>
+              Seules les informations ci-dessous seront visibles. Poids,
+              nutrition et performances restent privés.
+            </p>
+          </div>
+          <div className="public-profile-grid">
+            <label>
+              Pseudo
+              <input
+                value={profileForm.display_name}
+                onChange={(e) =>
+                  setProfileForm({
+                    ...profileForm,
+                    display_name: e.target.value,
+                  })
+                }
+              />
+            </label>
+            <label>
+              Discipline
+              <select
+                value={profileForm.sport}
+                onChange={(e) =>
+                  setProfileForm({ ...profileForm, sport: e.target.value })
+                }
+              >
+                {sportOptions.map((sport) => (
+                  <option key={sport}>{sport}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Niveau
+              <select
+                value={profileForm.level}
+                onChange={(e) =>
+                  setProfileForm({ ...profileForm, level: e.target.value })
+                }
+              >
+                <option>Débutant</option>
+                <option>Intermédiaire</option>
+                <option>Confirmé</option>
+                <option>Coach</option>
+              </select>
+            </label>
+            <label>
+              Objectif
+              <input
+                value={profileForm.goal}
+                onChange={(e) =>
+                  setProfileForm({ ...profileForm, goal: e.target.value })
+                }
+              />
+            </label>
+            <label className="wide">
+              Bio
+              <textarea
+                value={profileForm.bio}
+                onChange={(e) =>
+                  setProfileForm({ ...profileForm, bio: e.target.value })
+                }
+                placeholder="Présentez votre pratique sans information sensible."
+              />
+            </label>
+            <label className="public-toggle wide">
+              <input
+                type="checkbox"
+                checked={profileForm.enabled}
+                onChange={(e) =>
+                  setProfileForm({ ...profileForm, enabled: e.target.checked })
+                }
+              />
+              <span>Rendre mon profil visible dans Découvrir</span>
+            </label>
+          </div>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => void saveProfile()}
+          >
+            {busy ? "Enregistrement…" : "Enregistrer mon profil public"}
+          </button>
+        </section>
+      )}
+      <nav className="social-tabs">
+        <button
+          className={tab === "feed" ? "active" : ""}
+          onClick={() => setTab("feed")}
+        >
+          <MessageCircle />
+          Fil
+        </button>
+        <button
+          className={tab === "discover" ? "active" : ""}
+          onClick={() => setTab("discover")}
+        >
+          <UsersRound />
+          Découvrir
+        </button>
+        <button
+          className={tab === "challenges" ? "active" : ""}
+          onClick={() => setTab("challenges")}
+        >
+          <Trophy />
+          Défis
+        </button>
+      </nav>
+      {tab === "feed" && (
+        <>
+          <div
+            className="social-mobile-sports"
+            aria-label="Filtrer par discipline"
+          >
+            {["Tous", ...sportOptions.slice(0, 7)].map((sport) => (
+              <button
+                className={sportFilter === sport ? "active" : ""}
+                onClick={() => setSportFilter(sport)}
+                key={sport}
+              >
+                {sport}
+              </button>
+            ))}
+          </div>
+          <div className="social-layout">
+            <aside className="social-sport-rail">
+              <header>
+                <span>DISCIPLINES</span>
+                <button onClick={() => setSportFilter("Tous")}>
+                  Tout voir
+                </button>
+              </header>
+              <div>
+                {["Tous", ...sportOptions.slice(0, 6)].map((sport) => {
+                  const count =
+                    sport === "Tous"
+                      ? posts.length
+                      : posts.filter((post) => {
+                          const author = profiles.find(
+                            (item) => item.user_id === post.author_id,
+                          );
+                          return (post.sport || author?.sport) === sport;
+                        }).length;
+                  return (
+                    <button
+                      className={sportFilter === sport ? "active" : ""}
+                      onClick={() => setSportFilter(sport)}
+                      key={sport}
+                    >
+                      <span>
+                        <Dumbbell />
+                      </span>
+                      <div>
+                        <b>{sport}</b>
+                        <small>
+                          {count} publication{count > 1 ? "s" : ""}
+                        </small>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+            <div className="social-feed-column">
+              <div
+                className="feed-modes"
+                role="group"
+                aria-label="Ordre du fil"
+              >
+                {(["Pour toi", "Abonnements", "Populaires"] as FeedMode[]).map(
+                  (label) => (
+                    <button
+                      key={label}
+                      aria-pressed={mode === label}
+                      onClick={() => setMode(label)}
+                    >
+                      {label}
+                    </button>
+                  ),
+                )}
+              </div>
+              {loading ? (
+                <p>Chargement du fil…</p>
+              ) : failed ? (
+                <p>Chargement impossible. Actualisez la page.</p>
+              ) : profile?.enabled ? (
+                <section className="post-composer">
+                  <div className="avatar">
+                    {profile.display_name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <textarea
+                    value={postText}
+                    onChange={(e) => setPostText(e.target.value)}
+                    maxLength={800}
+                    placeholder="Partagez une séance, un record ou un conseil…"
+                  />
+                  {draft && (
+                    <div className="feed-draft">
+                      <p>
+                        Aperçu privé. En publiant, vous partagez le titre, la
+                        durée, les exercices, les temps de repos et les séries
+                        réalisées avec les membres de RepFlow. Ils pourront
+                        copier la séance.
+                      </p>
+                      <SessionPost session={draft} />
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          clearDraft();
+                          setPostText("");
+                        }}
+                      >
+                        Retirer la séance
+                      </button>
+                    </div>
+                  )}
+                  {postImagePreview && (
+                    <div className="post-image-preview">
+                      <img src={postImagePreview} alt="Aperçu" />
+                      <button
+                        onClick={() => {
+                          URL.revokeObjectURL(postImagePreview);
+                          setPostImage(null);
+                          setPostImagePreview("");
+                        }}
+                        aria-label="Retirer la photo"
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  )}
+                  <div className="post-composer-actions">
+                    <select
+                      disabled={!!draft}
+                      value={kind}
+                      onChange={(e) =>
+                        setKind(e.target.value as SocialPost["kind"])
+                      }
+                    >
+                      {Object.entries(kindLabels).map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="post-image-picker">
+                      <ImagePlus />
+                      <span>Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(event) =>
+                          choosePostImage(event.target.files?.[0])
+                        }
+                      />
+                    </label>
+                    <span>{postText.length}/800</span>
+                    <button
+                      className="primary"
+                      disabled={busy || !postText.trim()}
+                      onClick={() => void publish()}
+                    >
+                      <Plus />
+                      Publier
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <section className="social-callout">
+                  <ShieldCheck />
+                  <div>
+                    <b>Créez votre profil public pour publier</b>
+                    <p>
+                      Votre compte Repflow reste privé tant que vous ne
+                      l’activez pas.
+                    </p>
+                  </div>
+                  <button onClick={() => setEditingProfile(true)}>
+                    Configurer
+                  </button>
+                </section>
+              )}
+              {loading || failed ? null : visiblePosts.length ? (
+                visiblePosts.map((post) => {
+                  const PostIcon = kindIcons[post.kind];
+                  const authorProfile = profiles.find(
+                    (item) => item.user_id === post.author_id,
+                  );
+                  return (
+                    <article
+                      className={`social-post social-post-${post.kind}`}
+                      key={post.id}
+                    >
+                      <header>
+                        {post.author_avatar ? (
+                          <img
+                            className="avatar social-avatar-photo"
+                            src={post.author_avatar}
+                            alt=""
+                          />
+                        ) : (
+                          <span className="avatar">
+                            {post.author_name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                        <div>
+                          <b>{post.author_name}</b>
+                          <small>
+                            {authorProfile?.sport || "Membre Repflow"} ·{" "}
+                            {postDate(post)}
+                          </small>
+                        </div>
+                        {post.author_id !== user?.uid && (
+                          <button
+                            className="social-follow-button"
+                            onClick={() => void toggleFollow(post.author_id)}
+                          >
+                            {following.has(post.author_id) ? "Suivi" : "Suivre"}
+                          </button>
+                        )}
+                      </header>
+                      {validSession(post.session) && (
+                        <SessionPost
+                          session={post.session}
+                          copyFor={
+                            post.author_id !== user?.uid ? user?.uid : undefined
+                          }
+                        />
+                      )}
+                      {(!validSession(post.session) || post.image_url) && (
+                        <div
+                          className={`social-post-visual ${post.image_url ? "has-image" : ""}`}
+                        >
+                          {post.image_url && (
+                            <img
+                              className="social-post-image"
+                              src={post.image_url}
+                              alt={`Publication de ${post.author_name}`}
+                              loading="lazy"
+                            />
+                          )}
+                          <span className="social-post-kind">
+                            <PostIcon />
+                            {kindLabels[post.kind]}
+                          </span>
+                          <PostIcon className="social-post-watermark" />
+                          <div>
+                            <small>
+                              {authorProfile?.goal || "Objectif personnel"}
+                            </small>
+                            <strong>
+                              {post.kind === "record"
+                                ? "Nouveau record"
+                                : post.kind === "training"
+                                  ? "Séance terminée"
+                                  : post.kind === "nutrition"
+                                    ? "Nutrition"
+                                    : "La communauté"}
+                            </strong>
+                          </div>
+                        </div>
+                      )}
+                      <div className="social-post-content">
+                        <b>{post.author_name}</b>
+                        <p>{post.text}</p>
+                      </div>
+                      <div className="social-post-badges">
+                        <span>
+                          <Dumbbell />
+                          {post.sport || authorProfile?.sport || "Musculation"}
+                        </span>
+                        <span>{kindLabels[post.kind]}</span>
+                      </div>
+                      <footer>
+                        <button
+                          disabled={pendingLikes.has(post.id)}
+                          className={likes.has(post.id) ? "active" : ""}
+                          onClick={() => void toggleLike(post.id)}
+                        >
+                          <Heart fill="currentColor" />
+                          {likes.has(post.id) ? "Aimé" : "J’aime"} ·{" "}
+                          {post.like_count || 0}
+                        </button>
+                        <button onClick={() => void sharePost(post)}>
+                          <Share2 />
+                          Partager
+                        </button>
+                        <button
+                          className={savedPosts.has(post.id) ? "saved" : ""}
+                          onClick={() => toggleSavedPost(post.id)}
+                        >
+                          <Bookmark
+                            fill={
+                              savedPosts.has(post.id) ? "currentColor" : "none"
+                            }
+                          />
+                          {savedPosts.has(post.id)
+                            ? "Enregistré"
+                            : "Enregistrer"}
+                        </button>
+                        {post.author_id === user?.uid ? (
+                          <button
+                            onClick={() =>
+                              void deleteSocialPost(post.id).then(refresh)
+                            }
+                          >
+                            <Ban />
+                            Supprimer
+                          </button>
+                        ) : (
+                          <button
+                            className="social-post-more"
+                            onClick={() => void report(post)}
+                          >
+                            <Flag />
+                            Signaler
+                          </button>
+                        )}
+                      </footer>
+                      {user && (
+                        <Discussion
+                          uid={user.uid}
+                          postId={post.id}
+                          owner={post.author_id}
+                          profile={profile}
+                          profiles={profiles}
+                          blocks={blocks}
+                        />
+                      )}
+                    </article>
+                  );
+                })
+              ) : (
+                <div className="social-empty">
+                  <UsersRound />
+                  <b>Le fil est encore calme.</b>
+                  <span>
+                    {mode === "Abonnements"
+                      ? "Suivez des sportifs dans Découvrir pour voir leurs publications."
+                      : "Soyez le premier à partager une progression."}
+                  </span>
+                </div>
+              )}
+            </div>
+            <aside className="social-right-rail">
+              <section className="social-trending-challenges">
+                <header>
+                  <span>DÉFIS POPULAIRES</span>
+                  <button onClick={() => setTab("challenges")}>
+                    Voir tout
+                  </button>
+                </header>
+                {challenges.slice(0, 2).map((challenge) => {
+                  const ChallengeIcon = challenge.icon;
+                  const joined = participations.find(
+                    (item) => item.challenge_id === challenge.id,
+                  );
+                  const progress = joined?.progress ?? 0;
+                  return (
+                    <button
+                      className="social-mini-challenge"
+                      onClick={() => setTab("challenges")}
+                      key={challenge.id}
+                    >
+                      <span>
+                        <ChallengeIcon />
+                      </span>
+                      <div>
+                        <b>{challenge.title}</b>
+                        <small>
+                          {Math.min(progress, challenge.target)}/
+                          {challenge.target} {challenge.unit}
+                        </small>
+                        <i>
+                          <em
+                            style={{
+                              width: `${Math.min(100, (progress / challenge.target) * 100)}%`,
+                            }}
+                          />
+                        </i>
+                      </div>
+                    </button>
+                  );
+                })}
+              </section>
+              <section className="social-suggestions">
+                <h3>Sportifs à découvrir</h3>
+                {visibleProfiles.slice(0, 4).map((person) => (
+                  <div key={person.id}>
+                    {person.avatar_url ? (
+                      <img
+                        className="avatar social-avatar-photo"
+                        src={person.avatar_url}
+                        alt=""
+                      />
+                    ) : (
+                      <span className="avatar">
+                        {person.display_name.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
+                    <p>
+                      <b>{person.display_name}</b>
+                      <small>
+                        {person.sport} · {person.level}
+                      </small>
+                    </p>
+                    <button onClick={() => void toggleFollow(person.user_id)}>
+                      {following.has(person.user_id) ? "Suivi" : "Suivre"}
+                    </button>
+                  </div>
+                ))}
+              </section>
+            </aside>
+          </div>
+        </>
+      )}
+      {tab === "discover" && (
+        <section className="discover-members">
+          <div className="discover-search">
+            <Search />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Nom, discipline, niveau ou objectif"
+            />
+          </div>
+          <div className="member-discovery-grid">
+            {visibleProfiles.map((person) => (
+              <article key={person.id}>
+                {person.avatar_url ? (
+                  <img
+                    className="avatar large social-avatar-photo"
+                    src={person.avatar_url}
+                    alt=""
+                  />
+                ) : (
+                  <span className="avatar large">
+                    {person.display_name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+                <h3>{person.display_name}</h3>
+                <small>
+                  {person.sport} · {person.level}
+                </small>
+                <p>{person.bio || person.goal}</p>
+                <div>
+                  <button
+                    className="primary"
+                    onClick={() => void toggleFollow(person.user_id)}
+                  >
+                    <UserPlus />
+                    {following.has(person.user_id)
+                      ? "Ne plus suivre"
+                      : "Suivre"}
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => void block(person.user_id)}
+                  >
+                    <Ban />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {tab === "challenges" && (
+        <section className="challenges-page">
+          <div className="challenge-intro">
+            <div>
+              <span className="eyebrow">DÉFIS REPFLOW</span>
+              <h2>Un objectif commun, à votre rythme.</h2>
+              <p>
+                Votre progression se met à jour depuis vos séances terminées.
+                Vous choisissez les défis auxquels vous participez.
+              </p>
+            </div>
+            <ShieldCheck />
+          </div>
+          <section className="weekly-ranking-overview">
+            <div className="weekly-my-rank">
+              <span
+                className={`rank-medal rank-${(myWeeklyScore?.level ?? "Bronze").toLowerCase()}`}
+              >
+                <Award />
+              </span>
+              <div>
+                <small>MON RANG CETTE SEMAINE</small>
+                <h3>
+                  {myWeeklyRank
+                    ? `${myWeeklyRank}e sur ${weeklyScores.length}`
+                    : "Pas encore classé"}
+                </h3>
+                <p>
+                  <b>{myWeeklyScore?.points ?? 0} points</b> · Niveau{" "}
+                  {myWeeklyScore?.level ?? "Bronze"}
+                </p>
+              </div>
+              {nextLevel ? (
+                <div className="rank-next-level">
+                  <small>Prochain niveau</small>
+                  <b>{nextLevel.name}</b>
+                  <span>
+                    {Math.max(
+                      0,
+                      nextLevel.target - (myWeeklyScore?.points ?? 0),
+                    )}{" "}
+                    points restants
+                  </span>
+                </div>
+              ) : (
+                <div className="rank-next-level">
+                  <small>Niveau maximal</small>
+                  <b>Platine</b>
+                  <span>Cadre de profil débloqué</span>
+                </div>
+              )}
+            </div>
+            <div className="weekly-top-five">
+              <header>
+                <div>
+                  <Crown />
+                  <span>
+                    <b>Top 5 hebdomadaire</b>
+                    <small>Réinitialisé chaque lundi</small>
+                  </span>
+                </div>
+                <em>Récompense virtuelle</em>
+              </header>
+              {weeklyScores.slice(0, 5).map((score, index) => (
+                <div
+                  className={score.user_id === user?.uid ? "me" : ""}
+                  key={score.id}
+                >
+                  <strong>{index + 1}</strong>
+                  <span className="avatar">
+                    {score.display_name.slice(0, 2).toUpperCase()}
+                  </span>
+                  <p>
+                    <b>
+                      {score.display_name}
+                      {score.user_id === user?.uid ? " · vous" : ""}
+                    </b>
+                    <small>
+                      {score.sport} · {score.level}
+                    </small>
+                  </p>
+                  <em>{score.points} pts</em>
+                </div>
+              ))}
+              {!weeklyScores.length && (
+                <p className="weekly-ranking-empty">
+                  Terminez une séance pour inaugurer le classement.
+                </p>
+              )}
+              <footer>
+                <Award />
+                <span>
+                  Le Top 5 reçoit le titre « Athlète de la semaine » et un badge
+                  temporaire.
+                </span>
+              </footer>
+            </div>
+          </section>
+          <div className="challenge-grid">
+            {challenges.map((challenge) => {
+              const participant = participations.find(
+                (item) => item.challenge_id === challenge.id,
+              );
+              const progress = participant?.progress ?? 0;
+              const percent = Math.min(
+                100,
+                Math.round((progress / challenge.target) * 100),
+              );
+              const board = leaderboards[challenge.id] ?? [];
+              const Icon = challenge.icon;
+              return (
+                <article
+                  className={`challenge-card ${percent >= 100 ? "completed" : ""}`}
+                  key={challenge.id}
+                >
+                  <div className="challenge-card-head">
+                    <span className="challenge-icon">
+                      <Icon />
+                    </span>
+                    {percent >= 100 && participant && (
+                      <span className="challenge-done">Terminé</span>
+                    )}
+                  </div>
+                  <h3>{challenge.title}</h3>
+                  <p>{challenge.description}</p>
+                  {participant ? (
+                    <>
+                      <div className="challenge-progress-label">
+                        <b>
+                          {progress} / {challenge.target}
+                        </b>
+                        <span>{challenge.unit}</span>
+                      </div>
+                      <div
+                        className="challenge-progress"
+                        role="progressbar"
+                        aria-valuenow={percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <span style={{ width: `${percent}%` }} />
+                      </div>
+                      <div className="challenge-ranking">
+                        <h4>
+                          <Trophy /> Classement
+                        </h4>
+                        {board.slice(0, 3).map((member, index) => (
+                          <div
+                            key={member.id}
+                            className={member.user_id === user?.uid ? "me" : ""}
+                          >
+                            <b>{index + 1}</b>
+                            <span>
+                              {member.display_name}
+                              {member.user_id === user?.uid ? " · vous" : ""}
+                            </span>
+                            <strong>
+                              {Math.min(member.progress, member.target)}
+                            </strong>
+                          </div>
+                        ))}
+                        {!board.length && (
+                          <small>
+                            Le classement apparaîtra dès la première
+                            participation.
+                          </small>
+                        )}
+                      </div>
+                      <button
+                        className="challenge-leave"
+                        onClick={() => void leave(participant)}
+                      >
+                        Quitter le défi
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      className="primary challenge-join"
+                      onClick={() => void join(challenge)}
+                    >
+                      <Plus /> Participer
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+          <p className="challenge-privacy">
+            <ShieldCheck /> Seuls votre pseudo et votre score sont partagés. Vos
+            séances détaillées restent privées.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}

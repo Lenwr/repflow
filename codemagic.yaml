@@ -1,0 +1,48 @@
+workflows:
+  ios-check:
+    name: Repflow - Compilation simulateur iOS
+    instance_type: mac_mini_m2
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - &prepare
+        name: Préparer Repflow
+        script: |
+          set -e
+          npm ci
+          npm run ios:sync
+      - name: Compiler sans signature
+        script: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
+
+  ios-testflight:
+    name: Repflow - Envoi à App Store Connect
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Repflow
+    environment:
+      node: 22
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.repflow.app
+    scripts:
+      - *prepare
+      - name: Configurer la signature et le numéro de build
+        script: |
+          set -e
+          xcode-project use-profiles --project ios/App/App.xcodeproj
+          cd ios/App
+          agvtool new-version -all "$PROJECT_BUILD_NUMBER"
+      - name: Créer le fichier IPA
+        script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
