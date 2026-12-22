@@ -1,7 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.repflow.app',
+  // The registered Apple identifier differs from the Play Store package.
+  appId: process.argv.includes('ios') ? 'com.replow.app' : 'com.repflow.app',
   appName: 'Repflow',
   webDir: 'dist',
   server: {

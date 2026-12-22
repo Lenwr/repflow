@@ -28,7 +28,7 @@ workflows:
       xcode: latest
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.repflow.app
+        bundle_identifier: com.replow.app
     scripts:
       - *prepare
       - name: Configurer la signature et le numéro de build
