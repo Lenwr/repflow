@@ -21,7 +21,6 @@ export async function loadVideoCatalog(
     video.name = localizeVideoName(video.name);
     video.instructions = movementSteps(video.name);
   }
-  if (!import.meta.env.DEV && import.meta.env.MODE !== "pixel-preview") return videos;
   const { default: index } = await import("./exerciseAnimations.json");
   const names: Record<string, string> = (
     await import("./exerciseNames.fr.json")
@@ -83,7 +82,8 @@ export async function loadVideoCatalog(
       gifUrl: base + file,
     });
   }
-  return videos.filter(item => item.gifUrl?.endsWith(".gif"));
+  // Keep the original guides available for saved workouts without a linked GIF.
+  return [...videos.filter(item => item.gifUrl), ...videos.filter(item => !item.gifUrl)];
 }
 
 export function findExerciseVideo(items: VideoExercise[], name: string) {

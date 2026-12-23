@@ -5,7 +5,7 @@ export interface Exercise {
   id: string;
   name: string;
   sets: number;
-  plan?: {kind: "normal" | "warmup" | "failure" | "drop"; load:string; reps:string}[];
+  plan?: {kind: "normal" | "warmup" | "failure" | "drop" | "progressive" | "biset" | "triset"; load:string; reps:string}[];
   reps: string;
   load?: string;
   rest: number;
@@ -49,4 +49,31 @@ export interface Client {
 
 export function plannedSet(exercise: Exercise, index: number) {
   return exercise.plan?.[index] ?? {kind: "normal" as const, load: exercise.load ?? "", reps: exercise.reps};
+}
+
+// Group the same set number across consecutive exercises.
+export function setGroup(exercises: Exercise[], start: number, row: number) {
+  const kind = plannedSet(exercises[start], row).kind;
+  const size = kind === "biset" ? 2 : kind === "triset" ? 3 : 1;
+  const members = exercises.slice(start, start + size);
+  return members.length === size && members.every(e => e.sets > row)
+    ? members : [exercises[start]];
+}
+
+export function nextSeries(exercises: Exercise[]) {
+  for (let i = 0; i < exercises.length; i++) {
+    for (let row = 0; row < exercises[i].sets; row++) {
+      const group = setGroup(exercises, i, row);
+      const offset = group.findIndex(e => e.done <= row);
+      if (offset < 0) continue;
+      const exercise = group[offset];
+      // Complete earlier sets first if only a later round was grouped.
+      const linked = exercise.done === row;
+      return {
+        index: i + offset,
+        kind: linked ? plannedSet(exercises[i], row).kind : plannedSet(exercise, exercise.done).kind,
+        next: linked ? group.slice(offset + 1).find(e => e.done <= row) : undefined
+      };
+    }
+  }
 }

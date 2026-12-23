@@ -118,3 +118,15 @@
   .movement-card figure {grid-column:1; grid-row:2}
   .movement-card figure img {height: min(56vw,260px)}
 }
+
+.rf-group {border:1px solid var(--green);padding:12px;background:white;border-radius:16px;min-width:0}
+.rf-group .rf-bar {gap:5px;margin:10px 0;flex-wrap:wrap}
+.rf-group .rf-bar strong {margin-right:auto;color:var(--green)}
+.rf-member {padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.rf-member summary {cursor:pointer;color:var(--green);padding:10px 0}
+.rf-member input {margin-top:6px}
+.rf-choices {display:grid;gap:4px;max-height:180px;overflow:auto;margin-top:6px}
+.rf-group .rf-choices button {justify-content:start;text-align:left}
+.rf-round {display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(55px,21%));gap:6px;align-items:center;margin-bottom:6px}
+.rf-round span {overflow-wrap:anywhere;font-size:13px}
+.rf-group .rf-round input {text-align:center;padding:8px 3px}

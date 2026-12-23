@@ -69,7 +69,7 @@ export function validSession(s?: SharedSession): s is SharedSession {
             p &&
             text(p.load) &&
             text(p.reps) &&
-            ["normal", "warmup", "failure", "drop"].includes(p.kind),
+            ["normal", "warmup", "failure", "drop", "progressive", "biset", "triset"].includes(p.kind),
         ),
     )
   );

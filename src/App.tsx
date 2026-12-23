@@ -75,7 +75,7 @@ import {
   X,
 } from "lucide-react";
 import { workout as seedWorkout } from "./data";
-import { plannedSet } from "./types";
+import { plannedSet, setGroup, nextSeries } from "./types";
 import type { Effort, Exercise, Role, Workout } from "./types";
 import { parseWorkoutText } from "./lib/importProgram";
 import {
@@ -3292,6 +3292,9 @@ function PlanningPage({ notify }: { notify: (message: string) => void }) {
 }
 
 const seriesLabels = {
+  progressive: "Progressive",
+  biset: "Biset",
+  triset: "Triset",
   normal: "Normale",
   warmup: "Échauffement",
   failure: "Échec",
@@ -3328,7 +3331,256 @@ function ExerciseCard({ item }: { item: VideoExercise }) {
   );
 }
 
+function blocks(items: Exercise[]) {
+  const result = [];
+  for (let i = 0; i < items.length;) {
+    const first = items[i];
+    const group = first.sets ? setGroup(items, i, 0) : [first];
+    const kind = plannedSet(first, 0).kind;
+    const complete =
+      group.every((e) => e.sets === first.sets) &&
+      first.plan?.length === first.sets &&
+      first.plan.every((row) => row.kind === kind);
+    const members = complete ? group : [first];
+    result.push({ members, index: i });
+    i += members.length;
+  }
+  return result;
+}
+
+function withRows(e: Exercise, plan: NonNullable<Exercise["plan"]>): Exercise {
+  return {
+    ...e,
+    plan,
+    sets: plan.length,
+    load: plan[0].load,
+    reps: plan[0].reps,
+  };
+}
+
+function GroupCard({
+  members,
+  catalog,
+  replace,
+  watch,
+  up,
+  down,
+}: {
+  members: Exercise[];
+  catalog: VideoExercise[];
+  replace: (items: Exercise[]) => void;
+  watch: (item: VideoExercise) => void;
+  up?: () => void;
+  down?: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const first = members[0];
+  const last = members[members.length - 1];
+  const rows = (e: Exercise) =>
+    Array.from({ length: e.sets }, (_, j) => plannedSet(e, j));
+  const patch = (i: number, e: Exercise) =>
+    replace(members.map((item, k) => (k === i ? e : item)));
+  return (
+    <section className="rf-card rf-group">
+      <div className="rf-bar">
+        <strong>
+          {members.length === 2 ? "Biset" : "Triset"} · {first.sets} tour
+          {first.sets > 1 ? "s" : ""}
+        </strong>
+        <button disabled={!up} onClick={up} aria-label="Monter le groupe">
+          ↑
+        </button>
+        <button
+          disabled={!down}
+          onClick={down}
+          aria-label="Descendre le groupe"
+        >
+          ↓
+        </button>
+        <button
+          onClick={() =>
+            replace(
+              members
+                .filter((e) => e.name)
+                .map((e) =>
+                  withRows(
+                    { ...e, rest: last.rest },
+                    rows(e).map((r) => ({
+                      ...r,
+                      kind:
+                        r.kind === "biset" || r.kind === "triset"
+                          ? "normal"
+                          : r.kind,
+                    })),
+                  ),
+                ),
+            )
+          }
+        >
+          Dissocier
+        </button>
+      </div>
+      {members.map((e, i) => {
+        const clip = catalog.find((c) => c.id === e.videoId);
+        return (
+          <div key={e.id} className="rf-member">
+            <strong>
+              A{i + 1} · {e.name || "Choisir un exercice"}
+            </strong>
+            {clip && <button onClick={() => watch(clip)}>Démo</button>}
+            {i > 0 && (
+              <details open={members.findIndex((m) => !m.name) === i}>
+                <summary>
+                  {e.name ? "Changer d’exercice" : "Bibliothèque"}
+                </summary>
+                <input
+                  type="search"
+                  aria-label={"Chercher A" + (i + 1)}
+                  placeholder="Rechercher un exercice"
+                  value={query}
+                  onChange={(ev) => setQuery(ev.target.value)}
+                />
+                <div className="rf-choices">
+                  {catalog
+                    .filter((c) =>
+                      normalizeName(c.name).includes(normalizeName(query)),
+                    )
+                    .slice(0, 40)
+                    .map((c) => (
+                      <button
+                        key={c.id}
+                        onClick={(ev) => {
+                          ev.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open");
+                          patch(i, {
+                            ...e,
+                            name: c.name,
+                            videoId: c.id,
+                            muscle: c.primaryMuscles
+                              .map((m) => frenchLabel(m, frenchMuscles, m))
+                              .join(", "),
+                            instructions: c.instructions,
+                          });
+                          setQuery("");
+                        }}
+                      >
+                        {c.name}
+                      </button>
+                    ))}
+                </div>
+              </details>
+            )}{" "}
+            {e.name && (
+              <input
+                placeholder="Consigne"
+                value={e.notes ?? ""}
+                onChange={(ev) => patch(i, { ...e, notes: ev.target.value })}
+              />
+            )}
+          </div>
+        );
+      })}
+      {rows(first).map((_, j) => (
+        <div key={j}>
+          <div className="rf-bar">
+            <b>Tour {j + 1}</b>
+            <span>Kg · Reps</span>
+            <button
+              disabled={first.sets === 1}
+              onClick={() =>
+                replace(
+                  members.map((e) =>
+                    withRows(
+                      e,
+                      rows(e).filter((_, k) => k !== j),
+                    ),
+                  ),
+                )
+              }
+              aria-label={"Retirer le tour " + (j + 1)}
+            >
+              ×
+            </button>
+          </div>
+          {members.map((e, i) => (
+            <div key={e.id} className="rf-round">
+              <span>
+                A{i + 1} · {e.name}
+              </span>
+              {(["load", "reps"] as const).map((field) => (
+                <input
+                  key={field}
+                  aria-label={
+                    e.name +
+                    " tour " +
+                    (j + 1) +
+                    (field === "load" ? " kg" : " répétitions")
+                  }
+                  placeholder={field === "load" ? "Kg" : "Reps"}
+                  inputMode={field === "load" ? "decimal" : "text"}
+                  value={plannedSet(e, j)[field].replace(/ kg$/i, "")}
+                  onChange={(ev) =>
+                    patch(
+                      i,
+                      withRows(
+                        e,
+                        rows(e).map((r, k) =>
+                          k === j
+                            ? {
+                                ...r,
+                                [field]:
+                                  field === "load"
+                                    ? ev.target.value.replace(",", ".")
+                                    : ev.target.value,
+                              }
+                            : r,
+                        ),
+                      ),
+                    )
+                  }
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+      <div className="rf-meta">
+        <label>
+          Repos après le tour{" "}
+          <input
+            type="number"
+            min={0}
+            value={last.rest}
+            onChange={(ev) =>
+              patch(members.length - 1, {
+                ...last,
+                rest: Math.max(0, Math.round(Number(ev.target.value))),
+              })
+            }
+          />{" "}
+          s
+        </label>
+      </div>
+      <button
+        className="rf-add"
+        onClick={() =>
+          replace(
+            members.map((e) =>
+              withRows(e, [...rows(e), { ...plannedSet(e, e.sets - 1) }]),
+            ),
+          )
+        }
+      >
+        + Ajouter un tour
+      </button>
+    </section>
+  );
+}
+
 function SetCard({
+  group,
+  exercises,
   exercise: e,
   index,
   change,
@@ -3336,12 +3588,14 @@ function SetCard({
   move,
   last,
 }: {
+  exercises: Exercise[];
   exercise: Exercise;
   index: number;
   change: (patch: Partial<Exercise>) => void;
   remove: () => void;
   move: (direction: number) => void;
   last: boolean;
+  group: (size: number) => void;
 }) {
   const rows = Array.from({ length: Math.max(1, e.sets) }, (_, j) =>
     plannedSet(e, j),
@@ -3417,7 +3671,11 @@ function SetCard({
               aria-label={`Type de série ${j + 1}`}
               value={row.kind}
               onChange={(ev) =>
-                update({ kind: ev.target.value as typeof row.kind })
+                ev.target.value === "biset"
+                  ? group(2)
+                  : ev.target.value === "triset"
+                    ? group(3)
+                    : update({ kind: ev.target.value as typeof row.kind })
               }
             >
               {Object.entries(seriesLabels).map(([v, label]) => (
@@ -3448,6 +3706,27 @@ function SetCard({
               <X size={15} />
             </button>
           </div>
+        );
+      })}
+      {rows.some((row) => row.kind === "progressive") && (
+        <small>
+          Progressive · Saisissez une charge croissante au fil des séries.
+        </small>
+      )}
+      {rows.map((row, j) => {
+        if (row.kind !== "biset" && row.kind !== "triset") return null;
+        const group = setGroup(exercises, index, j);
+        return (
+          <p key={j}>
+            Série {j + 1} · {seriesLabels[row.kind]} ·{" "}
+            {group.length > 1
+              ? group.map((item) => item.name).join(" → ") + " · repos à la fin"
+              : "Ajoutez " +
+                (row.kind === "biset"
+                  ? "un exercice suivant"
+                  : "deux exercices suivants") +
+                " avec cette série pour activer l’enchaînement."}
+          </p>
         );
       })}
       <button
@@ -3556,9 +3835,34 @@ function SessionComposer({
             Ajoutez un exercice avec sa démo depuis la bibliothèque.
           </p>
         )}
-        {exercises.map((e, index) => {
+        {blocks(exercises).map(({ members, index }) => {
+          const e = members[0];
+          if (members.length > 1)
+            return (
+              <GroupCard
+                key={e.id}
+                members={members}
+                catalog={catalog}
+                watch={setDemo}
+                up={index ? () => move(index, index - 1) : undefined}
+                down={
+                  index + members.length < exercises.length
+                    ? () => move(index, index + members.length)
+                    : undefined
+                }
+                replace={(items) =>
+                  setExercises((prev) => [
+                    ...prev.slice(0, index),
+                    ...items,
+                    ...prev.slice(index + members.length),
+                  ])
+                }
+              />
+            );
           const clip = e.videoId
-            ? catalog.find((v) => v.id === e.videoId || v.sourceId === e.videoId)
+            ? catalog.find(
+                (v) => v.id === e.videoId || v.sourceId === e.videoId,
+              )
             : findExerciseVideo(catalog, e.name);
           return (
             <div
@@ -3578,7 +3882,32 @@ function SessionComposer({
                 </button>
               )}
               <SetCard
-                exercise={clip && e.videoId ? {...e, name: clip.name} : e}
+                group={(size) => {
+                  const lead = withRows(
+                    { ...e, rest: 0 },
+                    Array.from({ length: e.sets }, (_, j) => ({
+                      ...plannedSet(e, j),
+                      kind: size === 2 ? "biset" : "triset",
+                    })),
+                  );
+                  const partners = Array.from({ length: size - 1 }, (_, k) => ({
+                    id: crypto.randomUUID(),
+                    name: "",
+                    sets: e.sets,
+                    reps: "10",
+                    rest: k === size - 2 ? e.rest : 0,
+                    done: 0,
+                    muscle: "",
+                  }));
+                  setExercises((prev) => [
+                    ...prev.slice(0, index),
+                    lead,
+                    ...partners,
+                    ...prev.slice(index + 1),
+                  ]);
+                }}
+                exercises={exercises}
+                exercise={clip && e.videoId ? { ...e, name: clip.name } : e}
                 index={index}
                 last={index === exercises.length - 1}
                 move={(n) => move(index, index + n)}
@@ -3716,7 +4045,10 @@ function SessionComposer({
       >
         <Dialog.Portal>
           <Dialog.Overlay className="rf-screen" />
-          <Dialog.Content className="rf-preview movement-dialog" aria-describedby={undefined}>
+          <Dialog.Content
+            className="rf-preview movement-dialog"
+            aria-describedby={undefined}
+          >
             <Dialog.Title>{demo?.name}</Dialog.Title>
             {demo && <ExerciseCard item={demo} />}
             <Dialog.Close asChild>
@@ -3824,7 +4156,7 @@ function SessionsPage({
   const unnamed = editExercises.findIndex(e => !e.name.trim());
   const editIssue = !editTitle.trim() ? "Donnez un nom à la séance."
     : !editExercises.length ? "Ajoutez au moins un exercice."
-    : unnamed >= 0 ? `Nommez l’exercice n° ${unnamed + 1}.` : "";
+    : unnamed >= 0 ? `Complétez l’exercice n° ${unnamed + 1}.` : "";
   const saveEdit = async () => {
     if (!editing || editIssue || savingEdit) return;
     setSaveError("");
@@ -3872,10 +4204,12 @@ function SessionsPage({
   const moveEditExercise = (from: number, to: number) => {
     if (from === to) return;
     setEditExercises((current) => {
-      const next = [...current];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
+      const list = blocks(current);
+      const locate = (pos:number)=>list.findIndex(b=>pos>=b.index && pos<b.index+b.members.length);
+      const source=locate(from), target=locate(to);
+      if(source<0 || target<0) return current;
+      list.splice(target,0,list.splice(source,1)[0]);
+      return list.flatMap(b=>b.members);
     });
   };
 
@@ -4293,7 +4627,8 @@ function MovementGuide() {
       .map((value) => mapping[value])
       .filter(Boolean);
   };
-  const videoExercises = catalog;
+  const [includeGuides, setIncludeGuides] = useState(false);
+  const videoExercises = includeGuides ? catalog : catalog.filter(item => item.gifUrl);
   const atlasItems = (Object.keys(muscleZoneLabels) as MuscleZone[]).map(
     (zone) => ({
       zone,
@@ -4305,7 +4640,7 @@ function MovementGuide() {
     (filter) => filter.id === equipmentFilter,
   );
   const normalizedSearch = normalizeName(search);
-  const filtered = catalog.filter((item) => {
+  const filtered = videoExercises.filter((item) => {
     const searchable = normalizeName(
       [
         item.name,
@@ -4450,6 +4785,12 @@ function MovementGuide() {
             {filtered.length} résultat{filtered.length > 1 ? "s" : ""}
           </span>
         </div>
+        <label>
+          <input type="checkbox" checked={includeGuides} onChange={(event) => {
+            setIncludeGuides(event.target.checked);
+            setCatalogPage(1);
+          }} /> Inclure les fiches sans démo
+        </label>
         <div className="catalog-toolbar">
           <label className="guide-search-label">
             <span>Rechercher dans le catalogue</span>
@@ -4535,10 +4876,11 @@ function MovementGuide() {
                 setSelectedExercise(item);
               }}
             >
-              {item.images[0] ? (
+              {item.gifUrl || item.images[0] ? (
                 <img
                   className="catalog-guide-thumb"
-                  src={catalogImage(item.images[0])}
+                  src={item.gifUrl || catalogImage(item.images[0])}
+                  referrerPolicy="no-referrer"
                   alt=""
                   loading="lazy"
                 />
@@ -4551,7 +4893,7 @@ function MovementGuide() {
                 <b>
                   {item.name}
                   <em className="catalog-video-badge">
-                    <Play fill="currentColor" /> {item.gifUrl ? "GIF" : "Fiche"}
+                    {item.gifUrl ? <><Play fill="currentColor" /> Démo</> : "Fiche"}
                   </em>
                 </b>
                 <small>
@@ -4569,7 +4911,7 @@ function MovementGuide() {
                 </small>
               </div>
               <span>
-                Voir la fiche <ChevronRight size={15} />
+                {item.gifUrl ? "Voir la démo" : "Voir la fiche"} <ChevronRight size={15} />
               </span>
             </button>
           );
@@ -5183,9 +5525,8 @@ function WorkoutScreen({
 
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleZone | null>(null);
   const [restRemaining, setRestRemaining] = useState<number | null>(null);
-  const currentExerciseIndex = workout.exercises.findIndex(
-    (exercise) => exercise.done < exercise.sets,
-  );
+  const current = nextSeries(workout.exercises);
+  const currentExerciseIndex = current?.index ?? -1;
   const currentExercise =
     currentExerciseIndex >= 0 ? workout.exercises[currentExerciseIndex] : null;
   const currentSetIndex = currentExercise?.done ?? 0;
@@ -5240,12 +5581,11 @@ function WorkoutScreen({
           : e,
       ),
     });
-    const isLastSetOfWorkout = Boolean(
-      exercise &&
-      exercise === workout.exercises[workout.exercises.length - 1] &&
-      index + 1 >= exercise.sets,
-    );
-    if (isValidation && exercise && exercise.rest > 0 && !isLastSetOfWorkout) {
+    const chain = currentExercise?.id === id && currentSetIndex === index && current?.next;
+    const finished = workout.exercises.every(e => e.id === id ? index + 1 >= e.sets : e.done >= e.sets);
+    if (!isValidation || chain || finished || !exercise?.rest) {
+      setRestRemaining(null);
+    } else {
       setRestRemaining(exercise.rest);
       void playTimerCue("rest");
     }
@@ -5438,6 +5778,8 @@ function WorkoutScreen({
                       Série{" "}
                       <b>
                         {currentSetIndex + 1} sur {currentExercise.sets}
+                        {current && current.kind !== "normal" && " · " + seriesLabels[current.kind]}
+                        {current?.next && " → " + current.next.name + " sans repos"}
                       </b>{" "}
                       · objectif{" "}
                       <b>
