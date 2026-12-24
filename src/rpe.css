@@ -1,0 +1,83 @@
+.rf-grid label.rpe-target,
+.editor-form label.rpe-target {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+}
+label.rpe-target select {
+  width: auto;
+  min-width: 90px;
+  min-height: 40px;
+}
+.exercise-live .rpe-scale {
+  border: 0;
+  margin: 14px 0;
+  padding: 0 12px;
+  min-width: 0;
+}
+.rpe-scale legend {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green);
+  padding: 0 0 8px;
+}
+.rpe-scale > div {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 5px;
+}
+.rpe-scale button {
+  border: 1px solid #d5e5db;
+  border-radius: 10px;
+  background: #edf6ed;
+  color: #173d34;
+  min-height: 44px;
+  font-weight: 700;
+  padding: 0;
+}
+.rpe-scale button:nth-child(n + 6) {
+  background: #fff3d4;
+  border-color: #f5e1b4;
+}
+.rpe-scale button:nth-child(n + 9) {
+  background: #ffe5dd;
+  border-color: #f4cec3;
+}
+.rpe-scale button[aria-pressed="true"] {
+  background: #173d34;
+  color: white;
+  border-color: #173d34;
+  box-shadow: 0 0 0 2px var(--lime);
+}
+.rpe-scale small {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #516960;
+  margin-top: 8px;
+}
+.rpe-history {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.rpe-history summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--green);
+}
+.rpe-history div {
+  padding: 5px 0;
+}
+@media (max-width: 650px) {
+  .rpe-scale > div {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

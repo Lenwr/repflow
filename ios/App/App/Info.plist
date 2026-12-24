@@ -69,7 +69,7 @@
     <key>NSCameraUsageDescription</key>
     <string>Repflow utilise la caméra pour scanner les codes-barres des aliments et participer aux appels vidéo.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Repflow utilise le micro pour transmettre votre voix pendant les appels de coaching.</string>
+    <string>Repflow utilise le micro pour enregistrer vos messages vocaux et transmettre votre voix pendant les appels de coaching.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Repflow permet de choisir une photo à partager dans vos messages ou à ajouter à votre profil.</string>
   </dict>

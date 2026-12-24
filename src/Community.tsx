@@ -1,3 +1,6 @@
+import { useInbox } from "./Messaging";
+import { collection as socialCollection, onSnapshot as listenSocial, query as socialQuery, where as socialWhere } from "firebase/firestore";
+import { firestore as socialDb } from "./lib/firebase";
 import {
   orderFeed,
   validSession,
@@ -154,6 +157,13 @@ export function Community({
   draft?: SharedSession;
   clearDraft: () => void;
 }) {
+  const inbox = useInbox();
+  const [audience,setAudience] = useState("Tous");
+  const [fans,setFans] = useState(new Set<string>());
+  useEffect(()=>{
+    if(!inbox.userId)return;
+    return listenSocial(socialQuery(socialCollection(socialDb,"social_follows"),socialWhere("following_id","==",inbox.userId)),snap=>setFans(new Set(snap.docs.map(d=>String(d.data().follower_id)))),reportError)
+  },[inbox.userId]);
   const [mode, setMode] = useState<FeedMode>("Pour toi");
   const [pendingLikes, setPendingLikes] = useState(new Set<string>());
   const [loading, setLoading] = useState(!!firebaseAuth.currentUser);
@@ -401,6 +411,7 @@ export function Community({
       user?.uid,
     ],
   );
+  const members=visibleProfiles.filter(p=>audience==="Tous"||(audience==="Abonnés"?fans:following).has(p.user_id));
   const saveProfile = async () => {
     if (!user || !profileForm.display_name.trim()) return;
     setBusy(true);
@@ -627,8 +638,9 @@ export function Community({
           </div>
           <div className="public-profile-grid">
             <label>
-              Pseudo
+              Pseudo unique
               <input
+                maxLength={60}
                 value={profileForm.display_name}
                 onChange={(e) =>
                   setProfileForm({
@@ -936,7 +948,7 @@ export function Community({
                         {post.author_id !== user?.uid && (
                           <button
                             className="social-follow-button"
-                            onClick={() => void toggleFollow(post.author_id)}
+                            onClick={() => void toggleFollow(post.author_id).catch(reportError)}
                           >
                             {following.has(post.author_id) ? "Suivi" : "Suivre"}
                           </button>
@@ -1127,7 +1139,7 @@ export function Community({
                         {person.sport} · {person.level}
                       </small>
                     </p>
-                    <button onClick={() => void toggleFollow(person.user_id)}>
+                    <button onClick={() => void toggleFollow(person.user_id).catch(reportError)}>
                       {following.has(person.user_id) ? "Suivi" : "Suivre"}
                     </button>
                   </div>
@@ -1147,8 +1159,12 @@ export function Community({
               placeholder="Nom, discipline, niveau ou objectif"
             />
           </div>
+          <div className="dm-tabs">
+            {["Tous","Abonnés","Abonnements"].map((label,i)=><button key={label} aria-pressed={audience===label} onClick={()=>setAudience(label)}>{label}{i===1?" "+fans.size:i===2?" "+following.size:""}</button>)}
+          </div>
           <div className="member-discovery-grid">
-            {visibleProfiles.map((person) => (
+            {!loading && !members.length && <p>{query ? "Aucun profil public trouvé pour cette recherche." : "Aucun sportif visible ici pour le moment."}</p>}
+            {members.map((person) => (
               <article key={person.id}>
                 {person.avatar_url ? (
                   <img
@@ -1169,7 +1185,7 @@ export function Community({
                 <div>
                   <button
                     className="primary"
-                    onClick={() => void toggleFollow(person.user_id)}
+                    onClick={() => void toggleFollow(person.user_id).catch(reportError)}
                   >
                     <UserPlus />
                     {following.has(person.user_id)
@@ -1178,7 +1194,10 @@ export function Community({
                   </button>
                   <button
                     className="secondary"
-                    onClick={() => void block(person.user_id)}
+                    onClick={()=>inbox.open(person.user_id)}>
+                    <MessageCircle /> Message
+                  </button>
+                  <button className="secondary" aria-label="Bloquer ce membre" onClick={() => void block(person.user_id)}
                   >
                     <Ban />
                   </button>

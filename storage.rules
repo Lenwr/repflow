@@ -1,0 +1,58 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function activeLink(coachId, memberId) {
+      return firestore.exists(/databases/(default)/documents/coach_clients/$(coachId + '_' + memberId))
+        && firestore.get(/databases/(default)/documents/coach_clients/$(coachId + '_' + memberId)).data.status == 'active';
+    }
+    match /message_attachments/{senderId}/{recipientId}/{fileName} {
+      allow read: if signedIn() && request.auth.uid in [senderId, recipientId];
+      allow create: if signedIn() && request.auth.uid == senderId
+        && (activeLink(senderId, recipientId) || activeLink(recipientId, senderId))
+        && request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('(image|audio|video)/.*') || request.resource.contentType == 'application/pdf');
+      allow update, delete: if false;
+    }
+    match /chat_media/{pair}/{senderId}/{recipientId}/{fileName} {
+      function approved() {
+        let chat = firestore.get(/databases/(default)/documents/chat_requests/$(pair)).data;
+        return chat.status == 'accepted' && senderId != recipientId
+          && senderId in chat.participants && recipientId in chat.participants;
+      }
+      allow read: if signedIn() && request.auth.uid in [senderId,recipientId];
+      allow create: if signedIn() && request.auth.uid == senderId && approved()
+        && !firestore.exists(/databases/(default)/documents/social_blocks/$(recipientId + '_' + senderId))
+        && request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('(image|audio|video)/.*') || request.resource.contentType == 'application/pdf');
+    }
+    match /recipe_images/{userId}/{recipeId}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if signedIn() && request.auth.uid == userId;
+    }
+    match /social_posts/{userId}/{postId}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if signedIn() && request.auth.uid == userId;
+    }
+    match /profile_avatars/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if signedIn() && request.auth.uid == userId;
+    }
+    match /custom_exercise_videos/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.size < 50 * 1024 * 1024
+        && request.resource.contentType == 'video/mp4';
+      allow update, delete: if signedIn() && request.auth.uid == userId;
+    }
+  }
+}

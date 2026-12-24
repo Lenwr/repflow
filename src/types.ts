@@ -11,6 +11,8 @@ export interface Exercise {
   rest: number;
   muscle: string;
   done: number;
+  targetRpe?: number | null;
+  rpe?: number | null;
   videoId?: string;
   imageUrl?: string;
   imageUrlEnd?: string;

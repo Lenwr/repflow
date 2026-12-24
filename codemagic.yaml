@@ -19,6 +19,12 @@ workflows:
             CODE_SIGNING_ALLOWED=NO build
 
   ios-testflight:
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "testflight-1.0.15"
+          include: true
     name: Repflow - Envoi à App Store Connect
     instance_type: mac_mini_m2
     integrations:

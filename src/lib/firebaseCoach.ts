@@ -1,3 +1,4 @@
+import { readRatings } from "./rpe";
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp,
   setDoc, updateDoc, where, writeBatch, runTransaction,
@@ -167,7 +168,7 @@ export async function loadClientDetails(clientId: string) {
   return {
     name: profile.data()?.display_name ?? "Client",
     assignments: assignments.docs.map((item) => { const data = item.data(); const program = programs.docs.find((p) => p.id === data.program_id); return { id: item.id, starts_on: data.starts_on, active: data.active, programs: program ? { id: program.id, title: program.data().title, workouts: workouts.docs.filter((w) => w.data().program_id === program.id).map((w) => ({ id: w.id, title: w.data().title })) } : null }; }),
-    logs: logs.docs.map((item) => { const data = item.data(); const workout = workouts.docs.find((w) => w.id === data.workout_id); return { id: item.id, completed_at: data.completed_at ?? null, effort: data.effort ?? null, workouts: workout ? { title: workout.data().title } : null, set_logs: sets.docs.filter((s) => s.data().workout_log_id === item.id).map((s) => ({ load: s.data().load ?? null, reps: s.data().reps ?? null })) }; }).sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at))),
+    logs: logs.docs.map((item) => { const data = item.data(); const workout = workouts.docs.find((w) => w.id === data.workout_id); return { id: item.id, completed_at: data.completed_at ?? null, effort: data.effort ?? null, exercise_rpe: readRatings(data.exercise_rpe), workouts: typeof data.workout_title === "string" ? { title: data.workout_title } : workout ? { title: workout.data().title } : null, set_logs: sets.docs.filter((s) => s.data().workout_log_id === item.id).map((s) => ({ load: s.data().load ?? null, reps: s.data().reps ?? null })) }; }).sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at))),
     notes: notes.docs.map((item) => ({ id: item.id, content: item.data().content, created_at: iso(item.data().created_at) })).sort((a, b) => b.created_at.localeCompare(a.created_at)),
   };
 }

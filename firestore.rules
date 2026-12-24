@@ -30,6 +30,16 @@ service cloud.firestore {
       return role in ['solo', 'client', 'coach'];
     }
 
+    match /recipe_catalog_meta/{documentId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /recipe_catalog_chunks/{documentId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /analytics/{metricId} {
       allow read: if isAdmin();
       allow create, update, delete: if isSuperAdmin();
@@ -49,13 +59,26 @@ service cloud.firestore {
       allow read: if isSelf(userId) || (signedIn() && resource.data.role == 'client' && isLinkedClient(userId));
       allow create: if isSelf(userId) && isStandardRole(request.resource.data.role);
       allow update: if isSelf(userId)
-        && request.resource.data.role == resource.data.role;
+        && isStandardRole(request.resource.data.role);
       allow delete: if isSelf(userId);
+    }
+
+    match /push_tokens/{tokenId} {
+      allow read: if false;
+      allow create, update: if signedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'updated_at']);
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
 
     match /coach_clients/{linkId} {
       allow read: if signedIn() && (resource.data.coach_id == request.auth.uid || resource.data.client_id == request.auth.uid);
-      allow create: if isCoach() && request.resource.data.coach_id == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.client_id == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.invite_id != null
+        && get(/databases/$(database)/documents/coach_invites/$(request.resource.data.invite_id)).data.coach_id == request.resource.data.coach_id
+        && get(/databases/$(database)/documents/coach_invites/$(request.resource.data.invite_id)).data.used == false;
       allow update: if isCoach()
         && resource.data.coach_id == request.auth.uid
         && request.resource.data.coach_id == resource.data.coach_id
@@ -83,7 +106,8 @@ service cloud.firestore {
       allow create: if isCoach()
         && request.resource.data.assigned_by == request.auth.uid
         && isLinkedClient(request.resource.data.client_id);
-      allow update, delete: if isCoach()
+      allow delete: if isCoach() && resource.data.assigned_by == request.auth.uid;
+      allow update: if isCoach()
         && resource.data.assigned_by == request.auth.uid
         && request.resource.data.assigned_by == resource.data.assigned_by
         && request.resource.data.client_id == resource.data.client_id;
@@ -149,6 +173,180 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
 
+    match /nutrition_entries/{entryId} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.date is string
+        && request.resource.data.name is string;
+      allow update: if signedIn()
+        && resource.data.user_id == request.auth.uid
+        && request.resource.data.user_id == resource.data.user_id;
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    match /nutrition_goals/{userId} {
+      allow read, delete: if isSelf(userId);
+      allow create, update: if isSelf(userId)
+        && request.resource.data.user_id == userId;
+    }
+
+    match /nutrition_favorites/{favoriteId} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update: if signedIn() && resource.data.user_id == request.auth.uid
+        && request.resource.data.user_id == resource.data.user_id;
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    match /community_recipes/{recipeId} {
+      allow read: if signedIn() && (resource.data.visibility == 'public' || resource.data.author_id == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.author_id == request.auth.uid
+        && request.resource.data.visibility in ['private', 'public'];
+      allow update: if signedIn()
+        && resource.data.author_id == request.auth.uid
+        && request.resource.data.author_id == resource.data.author_id
+        && request.resource.data.visibility in ['private', 'public'];
+      allow delete: if signedIn() && resource.data.author_id == request.auth.uid;
+    }
+
+    match /recipe_favorites/{favoriteId} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /content_reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.reporter_id == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.content_type in ['recipe', 'post', 'comment', 'message'];
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    function handleKey(data) {
+      return data.display_name.trim().replace(' +', ' ').lower();
+    }
+
+    function handlePath(key) {
+      return /databases/$(database)/documents/public_handles/$(key);
+    }
+
+    match /public_handles/{key} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['user_id'])
+        && request.resource.data.user_id == request.auth.uid
+        && ownsProfileAfter(key);
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid
+        && !ownsProfileAfter(key);
+
+      function ownsProfileAfter(name) {
+        let path = /databases/$(database)/documents/public_profiles/$(request.auth.uid);
+        return existsAfter(path) && getAfter(path).data.enabled == true
+          && handleKey(getAfter(path).data) == name;
+      }
+    }
+
+    match /public_profiles/{userId} {
+      function validProfile() {
+        let data = request.resource.data;
+        return data.user_id == userId && data.enabled is bool
+          && data.keys().hasOnly(['user_id','display_name','bio','sport','level','goal','avatar_url','enabled','updated_at'])
+          && (!data.enabled || (data.display_name is string
+            && data.display_name.matches('[^/]{1,60}')
+            && handleKey(data).size() > 0
+            && getAfter(handlePath(handleKey(data))).data.user_id == userId));
+      }
+      function released() {
+        return !resource.data.enabled || !existsAfter(handlePath(handleKey(resource.data)));
+      }
+      allow get: if isSelf(userId) || (signedIn() && resource.data.enabled == true);
+      allow list: if signedIn() && resource.data.enabled == true;
+      allow create: if isSelf(userId) && validProfile();
+      allow update: if isSelf(userId) && validProfile()
+        && ((request.resource.data.enabled && handleKey(resource.data) == handleKey(request.resource.data)) || released());
+      allow delete: if isSelf(userId) && released();
+    }
+
+    match /social_posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.author_id == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 800
+        && request.resource.data.like_count == 0
+        && request.resource.data.kind in ['training','record','nutrition','note'];
+      allow delete: if signedIn() && resource.data.author_id == request.auth.uid;
+      function validLikeChange() {
+        let like = /databases/$(database)/documents/social_likes/$(request.auth.uid + '_' + postId);
+        let change = request.resource.data.like_count - resource.data.like_count;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['like_count'])
+          && request.resource.data.like_count is int && request.resource.data.like_count >= 0
+          && ((change == 1 && !exists(like) && getAfter(like).data.counted == true && getAfter(like).data.user_id == request.auth.uid && getAfter(like).data.post_id == postId)
+            || (change == -1 && get(like).data.user_id == request.auth.uid && get(like).data.get('counted',false) && !existsAfter(like)));
+      }
+      allow update: if signedIn() && validLikeChange();
+
+      match /comments/{commentId} {
+        function post() {
+          return get(/databases/$(database)/documents/social_posts/$(postId)).data;
+        }
+        function publicAuthor() {
+          return get(/databases/$(database)/documents/public_profiles/$(post().author_id)).data.enabled == true;
+        }
+        allow read: if signedIn() && publicAuthor();
+        allow create: if signedIn() && publicAuthor()
+          && get(/databases/$(database)/documents/public_profiles/$(request.auth.uid)).data.enabled == true
+          && !exists(/databases/$(database)/documents/social_blocks/$(post().author_id + '_' + request.auth.uid))
+          && !exists(/databases/$(database)/documents/social_blocks/$(request.auth.uid + '_' + post().author_id))
+          && request.resource.data.keys().hasOnly(['author_id','text','parent','created_at'])
+          && request.resource.data.author_id == request.auth.uid
+          && request.resource.data.created_at == request.time
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.parent is string
+          && (request.resource.data.parent == '' || exists(/databases/$(database)/documents/social_posts/$(postId)/comments/$(request.resource.data.parent)));
+        allow delete: if signedIn() && (resource.data.author_id == request.auth.uid || post().author_id == request.auth.uid);
+      }
+    }
+
+    match /social_follows/{followId} {
+      allow read: if signedIn() && (resource.data.follower_id == request.auth.uid || resource.data.following_id == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.follower_id == request.auth.uid
+        && followId == request.auth.uid + '_' + request.resource.data.following_id
+        && unblocked(request.auth.uid, request.resource.data.following_id)
+        && discoverable(request.resource.data.following_id);
+      allow delete: if signedIn() && resource.data.follower_id == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /social_likes/{likeId} {
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+      function countChanged(delta) {
+        let postId = request.method == 'create' ? request.resource.data.post_id : resource.data.post_id;
+        let post = /databases/$(database)/documents/social_posts/$(postId);
+        return getAfter(post).data.like_count == get(post).data.like_count + delta;
+      }
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid
+        && likeId == request.auth.uid + '_' + request.resource.data.post_id
+        && ((!('counted' in request.resource.data) && exists(/databases/$(database)/documents/social_posts/$(request.resource.data.post_id)))
+          || (request.resource.data.counted == true && countChanged(1)));
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid
+        && (!resource.data.get('counted',false) || countChanged(-1));
+      allow update: if false;
+    }
+
+    match /social_blocks/{blockId} {
+      allow read: if signedIn() && resource.data.blocker_id == request.auth.uid;
+      allow create: if signedIn() && blockId == request.auth.uid + "_" + request.resource.data.blocked_id && request.resource.data.blocker_id == request.auth.uid && request.resource.data.blocked_id != request.auth.uid;
+      allow delete: if signedIn() && resource.data.blocker_id == request.auth.uid;
+      allow update: if false;
+    }
+
     match /exercises/{exerciseId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.created_by == request.auth.uid;
@@ -175,6 +373,179 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.user_id == request.auth.uid;
       allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
       allow update: if false;
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    match /planned_workouts/{plannedId} {
+      function ownsWorkout() {
+        return signedIn() && get(/databases/$(database)/documents/workouts/$(resource.data.workoutId)).data.owner_id == request.auth.uid;
+      }
+      allow read: if signedIn() && (resource.data.user_id == request.auth.uid || ownsWorkout());
+      allow create: if signedIn() && (request.resource.data.user_id == request.auth.uid ||
+        (isCoach() && isLinkedClient(request.resource.data.user_id)
+          && request.resource.data.coach_id == request.auth.uid
+          && getAfter(/databases/$(database)/documents/workouts/$(request.resource.data.workoutId)).data.owner_id == request.auth.uid
+          && getAfter(/databases/$(database)/documents/workouts/$(request.resource.data.workoutId)).data.client_ids[request.resource.data.user_id] == true));
+      allow delete: if signedIn() && (resource.data.user_id == request.auth.uid || ownsWorkout());
+      allow update: if signedIn()
+        && resource.data.user_id == request.auth.uid
+        && request.resource.data.user_id == resource.data.user_id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed_at']);
+    }
+
+    function unblocked(a,b) {
+      return a != b && !exists(/databases/$(database)/documents/social_blocks/$(a + '_' + b))
+        && !exists(/databases/$(database)/documents/social_blocks/$(b + '_' + a));
+    }
+    function discoverable(uid) {
+      return get(/databases/$(database)/documents/public_profiles/$(uid)).data.enabled == true;
+    }
+    function coachPair(a,b) {
+      let path = /databases/$(database)/documents/coach_clients/$(a + '_' + b);
+      return exists(path) && get(path).data.status == 'active'
+        && get(path).data.coach_id == a && get(path).data.client_id == b;
+    }
+    function accepted(a,b) {
+      let path = /databases/$(database)/documents/chat_requests/$(a + '_' + b);
+      return exists(path) && get(path).data.status == 'accepted'
+        && get(path).data.participants == [a,b];
+    }
+    function canChat(a,b) {
+      return unblocked(a,b) && (coachPair(a,b) || coachPair(b,a)
+        || accepted(a,b) || accepted(b,a));
+    }
+    match /chat_requests/{pair} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['participants','status','created_at'])
+        && request.resource.data.participants is list && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.created_at == request.time
+        && validTarget(request.auth.uid,request.resource.data.participants[1]);
+      function validTarget(a,b) {
+        return b is string && pair == a + '_' + b && unblocked(a,b)
+          && !exists(/databases/$(database)/documents/chat_requests/$(b + '_' + a))
+          && discoverable(a) && discoverable(b);
+      }
+      allow update: if signedIn() && request.auth.uid == resource.data.participants[1]
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && (request.resource.data.status == 'declined' ||
+            (request.resource.data.status == 'accepted' && unblocked(resource.data.participants[0],request.auth.uid)));
+    }
+    match /chat_typing/{pair} {
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.participants);
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['participants','at'])
+        && request.resource.data.participants is list && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] == request.auth.uid
+        && pair == request.auth.uid + '_' + request.resource.data.participants[1]
+        && request.resource.data.at == request.time
+        && canChat(request.auth.uid,request.resource.data.participants[1]);
+    }
+    match /messages/{messageId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participant_ids;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['sender_id','recipient_id','participant_ids','body','created_at','attachment','reply','session'])
+        && request.resource.data.sender_id == request.auth.uid
+        && request.resource.data.participant_ids == [request.auth.uid, request.resource.data.recipient_id]
+        && canChat(request.auth.uid,request.resource.data.recipient_id)
+        && request.resource.data.body is string
+        && (request.resource.data.body.size() > 0 || 'attachment' in request.resource.data || 'session' in request.resource.data)
+        && request.resource.data.body.size() <= 4000
+        && (!('reply' in request.resource.data) || request.resource.data.reply is string)
+        && (!('session' in request.resource.data) || request.resource.data.session is map)
+        && (!('attachment' in request.resource.data) || (request.resource.data.attachment.name is string
+          && request.resource.data.attachment.url is string
+          && request.resource.data.attachment.type in ['image','pdf','video','audio']))
+        && request.resource.data.created_at == request.time;
+      function changed(key) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly([key]);
+      }
+      function react(key) {
+        return changed(key) && request.resource.data[key] in ['', '❤️','🔥','👏','😂','👍']
+          && canChat(resource.data.sender_id,resource.data.recipient_id);
+      }
+      allow update: if signedIn() && (
+        (resource.data.recipient_id == request.auth.uid && (
+          (changed('read_at') && request.resource.data.read_at == request.time) || react('recipientReaction')))
+        || (resource.data.sender_id == request.auth.uid && react('senderReaction')));
+    }
+
+    match /video_calls/{callId} {
+      function participant() {
+        return signedIn() && (resource.data.coach_id == request.auth.uid || resource.data.member_id == request.auth.uid);
+      }
+      allow read: if participant();
+      allow create: if isCoach()
+        && request.resource.data.coach_id == request.auth.uid
+        && isLinkedClient(request.resource.data.member_id)
+        && request.resource.data.status == 'ringing';
+      allow update: if participant()
+        && request.resource.data.coach_id == resource.data.coach_id
+        && request.resource.data.member_id == resource.data.member_id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'accepted_at', 'updated_at']);
+      allow delete: if false;
+
+      match /{candidateCollection}/{candidateId} {
+        allow read: if signedIn()
+          && candidateCollection in ['coach_candidates', 'member_candidates']
+          && (get(/databases/$(database)/documents/video_calls/$(callId)).data.coach_id == request.auth.uid
+            || get(/databases/$(database)/documents/video_calls/$(callId)).data.member_id == request.auth.uid);
+        allow create: if signedIn()
+          && ((candidateCollection == 'coach_candidates'
+              && get(/databases/$(database)/documents/video_calls/$(callId)).data.coach_id == request.auth.uid)
+            || (candidateCollection == 'member_candidates'
+              && get(/databases/$(database)/documents/video_calls/$(callId)).data.member_id == request.auth.uid));
+        allow update, delete: if false;
+      }
+    }
+
+    match /active_workouts/{memberId} {
+      allow read: if signedIn() && (request.auth.uid == memberId || (isCoach() && resource.data.coach_id == request.auth.uid));
+      allow create, update: if signedIn() && request.auth.uid == memberId
+        && request.resource.data.member_id == memberId
+        && request.resource.data.coach_id == resource.data.coach_id;
+      allow create: if signedIn() && request.auth.uid == memberId
+        && request.resource.data.member_id == memberId
+        && exists(/databases/$(database)/documents/coach_clients/$(request.resource.data.coach_id + '_' + memberId));
+      allow delete: if false;
+    }
+
+    match /video_requests/{memberId} {
+      allow read: if signedIn() && (request.auth.uid == memberId || request.auth.uid == resource.data.coach_id);
+      allow create, update: if signedIn() && request.auth.uid == memberId
+        && request.resource.data.member_id == memberId
+        && exists(/databases/$(database)/documents/coach_clients/$(request.resource.data.coach_id + '_' + memberId));
+      allow update: if signedIn() && request.auth.uid == resource.data.coach_id
+        && request.resource.data.member_id == resource.data.member_id
+        && request.resource.data.coach_id == resource.data.coach_id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at']);
+      allow delete: if false;
+    }
+
+    match /challenge_participants/{participantId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid && request.resource.data.progress == 0;
+      allow update: if signedIn() && resource.data.user_id == request.auth.uid
+        && request.resource.data.user_id == resource.data.user_id
+        && request.resource.data.challenge_id == resource.data.challenge_id;
+      allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
+    }
+
+    match /weekly_scores/{scoreId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.points is number
+        && request.resource.data.points >= 0
+        && request.resource.data.points <= 10000
+        && request.resource.data.week_id is string
+        && request.resource.data.keys().hasOnly([
+          'user_id','display_name','avatar_url','sport','week_id','points',
+          'workouts','minutes','sets','completed_challenges','level','enabled','updated_at'
+        ]);
       allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
 

@@ -56,11 +56,32 @@ export async function savePublicProfile(
   userId: string,
   input: Omit<PublicProfile, "id" | "user_id">,
 ) {
-  await setDoc(
-    doc(firestore, "public_profiles", userId),
-    { ...input, user_id: userId, updated_at: serverTimestamp() },
-    { merge: true },
-  );
+  const displayName = input.display_name.trim().replace(/ +/g, " ");
+  const key = displayName.toLowerCase();
+  if (!key || key.length > 60 || /[\x00-\x1f/]|^\.{1,2}$|^__.*__$/.test(key)) {
+    throw new Error("Choisis un pseudo de 1 à 60 caractères, sans barre oblique.");
+  }
+  const profileRef = doc(firestore, "public_profiles", userId);
+  const handle = (name: string) => doc(firestore, "public_handles", name);
+  await runTransaction(firestore, async (tx) => {
+    const current = (await tx.get(profileRef)).data();
+    const previous = current?.enabled
+      ? current.display_name.trim().replace(/ +/g, " ").toLowerCase()
+      : null;
+    if (input.enabled) {
+      const claim = await tx.get(handle(key));
+      if (claim.exists() && claim.data().user_id !== userId) {
+        throw new Error("Ce pseudo est déjà utilisé. Choisis-en un autre.");
+      }
+      if (!claim.exists()) tx.set(handle(key), { user_id: userId });
+    }
+    if (previous && (!input.enabled || previous !== key)) {
+      tx.delete(handle(previous));
+    }
+    tx.set(profileRef, {
+      ...input, display_name: displayName, user_id: userId, updated_at: serverTimestamp(),
+    }, { merge: true });
+  });
 }
 export async function loadPublicProfiles() {
   return docs<PublicProfile>(

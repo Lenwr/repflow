@@ -1,3 +1,4 @@
+import { exerciseRatings, readRatings } from "./rpe";
 import { plannedSet } from "../types";
 import {
   addDoc,
@@ -186,7 +187,8 @@ export async function loadFirebaseProgress(userId: string) {
         completed_at: data.completed_at ?? null,
         duration_seconds: data.duration_seconds ?? 0,
         effort: data.effort ?? null,
-        workouts: { title: titles.get(data.workout_id) ?? "Séance" },
+        exercise_rpe: readRatings(data.exercise_rpe),
+        workouts: { title: typeof data.workout_title === "string" ? data.workout_title : titles.get(data.workout_id) ?? "Séance" },
         set_logs: setsByLog.get(item.id) ?? [],
       };
     })
@@ -224,8 +226,10 @@ export async function saveFirebaseWorkout(
   batch.set(log, {
     user_id: userId,
     workout_id: workout.id,
+    workout_title: workout.title,
     status: "completed",
     effort,
+    exercise_rpe: exerciseRatings(workout.exercises),
     started_at: completedAt,
     completed_at: completedAt,
     duration_seconds: durationSeconds,
@@ -252,7 +256,7 @@ export async function saveFirebaseWorkout(
 
 export async function createWorkoutShare(userId: string, workout: Workout) {
   const token = crypto.randomUUID().replace(/-/g, "");
-  const cleanWorkout = JSON.parse(JSON.stringify({ ...workout, done: undefined }));
+  const cleanWorkout = JSON.parse(JSON.stringify({ ...workout, exercises: workout.exercises.map(({ rpe, ...exercise }) => exercise), done: undefined }));
   await setDoc(doc(firestore, "workout_shares", token), {
     owner_id: userId,
     workout: cleanWorkout,

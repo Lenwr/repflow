@@ -1,3 +1,5 @@
+import { RpeTarget, RpeScale, RpeHistory } from "./Rpe";
+import { validRpe, exerciseRatings, type ExerciseRating } from "./lib/rpe";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TrainingManager, TrainingEditor } from "./CoachTraining";
 import { Messenger, MessageNotifications, useInbox } from "./Messaging";
@@ -632,6 +634,7 @@ function App() {
     if (workoutStartCountdown === 0) {
       void playTimerCue("start");
       setWorkoutPaused(false);
+      setWorkout(current=>({...current,exercises:current.exercises.map(e=>({...e,rpe:null}))}));
       setActive(true);
       setWorkoutStartCountdown(null);
       return;
@@ -1182,6 +1185,7 @@ function App() {
           <MovementGuide />
         ) : screen === "messages" ? (
           <Messenger
+            key={inbox.userId}
             role={role ?? "solo"}
             initialRecipient={messageRecipient}
           />
@@ -1412,6 +1416,7 @@ function App() {
                     <small>Ressenti</small>
                   </span>
                 </div>
+                <RpeHistory rows={exerciseRatings(workout.exercises)}/>
                 {session && !demoMode && workoutSummary.completed>0 && <button className="secondary wide" onClick={()=>{
                   setFeedDraft(sessionForFeed(workout,workoutSummary.duration))
                   setWorkoutSummary(null)
@@ -3427,6 +3432,7 @@ function GroupCard({
             <strong>
               A{i + 1} · {e.name || "Choisir un exercice"}
             </strong>
+            {e.name && <RpeTarget exercise={e} onChange={targetRpe=>patch(i,{...e,targetRpe})}/>}
             {clip && <button onClick={() => watch(clip)}>Démo</button>}
             {i > 0 && (
               <details open={members.findIndex((m) => !m.name) === i}>
@@ -3634,6 +3640,7 @@ function SetCard({
           <Trash2 size={16} />
         </button>
       </div>
+      <RpeTarget exercise={e} onChange={targetRpe=>change({targetRpe})}/>
       <div className="rf-meta">
         <input
           aria-label="Note"
@@ -5574,6 +5581,7 @@ function WorkoutScreen({
         e.id === id
           ? {
               ...e,
+              rpe: index===0 && e.done>0 ? null : e.rpe ?? null,
               // A tap validates this set and every preceding one. Tapping an
               // already completed set reopens it and the following sets.
               done: index < e.done ? index : Math.min(e.sets, index + 1),
@@ -5708,7 +5716,7 @@ function WorkoutScreen({
               </button>
               <div className="exercise-name">
                 <b>{videoForExercise(e)?.name ?? e.name}</b>
-                <small>{e.method || e.muscle}</small>
+                <small>{e.method || e.muscle}{validRpe(e.targetRpe) ? " · RPE cible "+e.targetRpe+"/10" : ""}</small>
                 {e.notes && <small className="exercise-note">{e.notes}</small>}
               </div>
               <div>
@@ -5788,6 +5796,7 @@ function WorkoutScreen({
                             ? "PDC"
                             : "charge libre")}{" "}
                         × {plannedSet(currentExercise,currentSetIndex).reps}
+                        {validRpe(currentExercise.targetRpe) && " · RPE cible " + currentExercise.targetRpe + "/10"}
                       </b>
                     </p>
                   ) : (
@@ -5861,6 +5870,7 @@ function WorkoutScreen({
                       <div>
                         <small>EXERCICE {i + 1}</small>
                         <h3>{videoForExercise(e)?.name ?? e.name}</h3>
+                        {validRpe(e.targetRpe) && <small>RPE cible {e.targetRpe}/10</small>}
                         {e.method && (
                           <span className="method-badge">{e.method}</span>
                         )}
@@ -5956,6 +5966,7 @@ function WorkoutScreen({
                         </div>
                       </div>
                     ))}
+                    {e.done>0 && <RpeScale exercise={e} onChange={rpe=>setWorkout({...workout,exercises:workout.exercises.map(item=>item.id===e.id?{...item,rpe}:item)})}/>}
                     {e.rest > 0 && (
                       <div className="rest-note">
                         <Clock3 />
@@ -6217,6 +6228,7 @@ function Progress() {
     completed_at: string | null;
     duration_seconds: number;
     effort: string | null;
+    exercise_rpe?: ExerciseRating[];
     workouts: { title: string } | null;
     set_logs: { load: number | null; reps: number | null }[];
   };
@@ -6564,6 +6576,7 @@ function Progress() {
                     ? ` · ${Math.floor(log.duration_seconds / 60)} min ${log.duration_seconds % 60}s`
                     : ""}
                 </small>
+                <RpeHistory rows={log.exercise_rpe}/>
               </div>
               <span>Terminée</span>
               <ChevronRight />
@@ -6922,6 +6935,7 @@ function ClientDetail({
     id: string;
     completed_at: string | null;
     effort: string | null;
+    exercise_rpe?: ExerciseRating[];
     workouts: { title: string } | null;
     set_logs: { load: number | null; reps: number | null }[];
   };
@@ -7089,6 +7103,7 @@ function ClientDetail({
                       {formatActivityDate(log.completed_at)} ·{" "}
                       {log.set_logs?.length ?? 0} séries
                     </small>
+                    <RpeHistory rows={log.exercise_rpe}/>
                   </div>
                   <span>{log.effort ?? "Terminé"}</span>
                 </div>
