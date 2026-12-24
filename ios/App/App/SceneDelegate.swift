@@ -13,7 +13,9 @@ class RepflowViewController: CAPBridgeViewController {
 public class WorkoutPDFPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "WorkoutPDFPlugin"
     public let jsName = "WorkoutPDF"
-    public let pluginMethods = [CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise)
+    ]
 
     @objc func read(_ call: CAPPluginCall) {
         guard let encoded = call.getString("base64") else {
