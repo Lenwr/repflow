@@ -395,6 +395,12 @@ function App() {
   const [profilePhoto, setProfilePhoto] = useState("");
   const [session, setSession] = useState<AppSession | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [startupDelayed, setStartupDelayed] = useState(false);
+  useEffect(() => {
+    if (authReady) return;
+    const timer = window.setTimeout(() => setStartupDelayed(true), 12000);
+    return () => window.clearTimeout(timer);
+  }, [authReady]);
   const [demoMode, setDemoMode] = useState(false);
   const [screen, setScreen] = useState<Screen>("home");
   const [nutritionAction, setNutritionAction] = useState<
@@ -556,7 +562,13 @@ function App() {
       }
       setAuthReady(true);
     };
-    return onAuthStateChanged(firebaseAuth, (next) => void applySession(next));
+    const startupError = (error: unknown) => {
+      console.error("Erreur de démarrage Firebase", error);
+      setStartupDelayed(true);
+    };
+    return onAuthStateChanged(firebaseAuth, (next) => {
+      void applySession(next).catch(startupError);
+    }, startupError);
   }, []);
 
   useEffect(() => {
@@ -785,7 +797,15 @@ function App() {
     return (
       <div className="loading-screen">
         <Brand />
-        <span />
+        {startupDelayed ? (
+          <div role="alert" style={{ maxWidth: "85vw", textAlign: "center" }}>
+            <p>{session ? "Chargement du profil en attente." : "Connexion à Repflow en attente."}</p>
+            <p>Vérifie ta connexion Internet puis réessaie.</p>
+            <button type="button" className="primary" onClick={() => window.location.reload()}>
+              Réessayer
+            </button>
+          </div>
+        ) : <span />}
       </div>
     );
   if (!session && !demoMode)
