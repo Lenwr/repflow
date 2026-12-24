@@ -34,11 +34,26 @@ workflows:
       - name: Configurer la signature et le numéro de build
         script: |
           set -e
+          # Reviewed iOS dependencies use system encryption. Reassess on SDK changes.
+          node scripts/check-ios-assets.mjs
+          plutil -replace ITSAppUsesNonExemptEncryption -bool NO ios/App/App/Info.plist
+          plutil -lint ios/App/App/Info.plist
           xcode-project use-profiles --project ios/App/App.xcodeproj
           cd ios/App
           agvtool new-version -all "$PROJECT_BUILD_NUMBER"
       - name: Créer le fichier IPA
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+      - name: Vérifier la déclaration de chiffrement dans le paquet signé
+        script: |
+          set -eu
+          set -- build/ios/ipa/*.ipa
+          test "$#" -eq 1
+          test -f "$1"
+          check_dir="$(mktemp -d)"
+          unzip -q "$1" 'Payload/*.app/Info.plist' -d "$check_dir"
+          set -- "$check_dir"/Payload/*.app/Info.plist
+          test "$#" -eq 1
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw -expect bool -o - "$1")" = false
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
