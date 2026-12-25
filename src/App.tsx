@@ -1781,8 +1781,8 @@ function Onboarding({ onSelect }: { onSelect: (r: Role) => void }) {
           />
         </div>
         <small className="legal">
-          En continuant, vous acceptez les conditions d’utilisation et la
-          politique de confidentialité.
+          En continuant, vous acceptez les <a href="?page=cgu">conditions d’utilisation</a>.
+          Consultez la <a href="?page=confidentialite">politique de confidentialité</a>.
         </small>
       </div>
     </div>
@@ -7431,12 +7431,12 @@ function Profile({
     if (deleteText !== "SUPPRIMER") return;
     setDeleting(true);
     try {
-      const removeAccount = httpsCallable(firebaseFunctions, "deleteAccount");
+      const removeAccount = httpsCallable(firebaseFunctions, "deleteAccount", { timeout: 540000 });
       await removeAccount({});
     } catch {
       setDeleting(false);
       setMessage(
-        "Suppression impossible. Vérifiez que la fonction Firebase deleteAccount est déployée.",
+        "Suppression non confirmée. Reconnectez-vous puis réessayez ou contactez l’assistance.",
       );
       return;
     }
@@ -7736,6 +7736,9 @@ function Profile({
         </section>
       )}
       {!demoMode && (
+        <nav className="legal"><a href="?page=confidentialite">Confidentialité</a> · <a href="?page=cgu">CGU</a> · <a href="?page=assistance">Assistance</a></nav>
+      )}
+      {!demoMode && (
         <section className="danger-zone">
           <div>
             <h2>Supprimer mon compte</h2>
@@ -7757,7 +7760,8 @@ function Profile({
               Supprimer définitivement le compte ?
             </AlertDialog.Title>
             <AlertDialog.Description>
-              Programmes, séances, historiques et relations seront supprimés.
+              Votre profil, vos entraînements, données de nutrition, publications,
+              conversations et fichiers associés seront supprimés, y compris les échanges visibles par vos contacts.
               Cette action est irréversible.
             </AlertDialog.Description>
             <label>

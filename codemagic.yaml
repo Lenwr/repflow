@@ -23,7 +23,7 @@ workflows:
       events:
         - tag
       tag_patterns:
-        - pattern: "testflight-1.0.16"
+        - pattern: "testflight-1.0.17"
           include: true
     name: Repflow - Envoi à App Store Connect
     instance_type: mac_mini_m2

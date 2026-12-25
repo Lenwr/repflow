@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import App from './App'
+import { legalPage } from './Legal'
 import { MessagingProvider } from './Messaging'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
@@ -29,6 +30,6 @@ if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in 
   })
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><MessagingProvider><App /></MessagingProvider><ToastContainer position="top-right" autoClose={5000} closeOnClick={false} newestOnTop /></React.StrictMode>)
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{legalPage ?? <MessagingProvider><App /></MessagingProvider>}<ToastContainer position="top-right" autoClose={5000} closeOnClick={false} newestOnTop /></React.StrictMode>)
 
 
