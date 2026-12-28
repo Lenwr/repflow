@@ -164,7 +164,7 @@ textarea:focus {
   animation: badge-pop 300ms var(--motion-ease) both;
 }
 
-.modal-backdrop + [role="dialog"]:not(.recipe-detail, .community-recipe-detail, .community-recipe-editor),
+.modal-backdrop + [role="dialog"]:not(.recipe-detail, .community-recipe-detail, .community-recipe-editor, .product-sheet),
 .import-modal,
 .exercise-guide-dialog,
 .confirm-dialog,

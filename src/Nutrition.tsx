@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Apple,
   Camera,
   ChefHat,
-  CircleCheck,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -13,8 +12,6 @@ import {
   Search,
   Settings2,
   Star,
-  Target,
-  TriangleAlert,
   Trash2,
   Utensils,
   X,
@@ -46,12 +43,8 @@ import { CommunityRecipes } from "./CommunityRecipes";
 import type { CommunityRecipe } from "./lib/communityRecipes";
 import "./nutrition.css";
 
-const meals: Array<{ id: MealType; label: string }> = [
-  { id: "breakfast", label: "Petit-déjeuner" },
-  { id: "lunch", label: "Déjeuner" },
-  { id: "dinner", label: "Dîner" },
-  { id: "snack", label: "Collations" },
-];
+import { meals, ProductCard, suggestedMeal, type Portion } from "./ProductCard";
+
 const mealIdeas = [
   {
     name: "Poulet, riz et légumes",
@@ -118,81 +111,6 @@ const shiftDate = (value: string, days: number) => {
   return dateKey(date);
 };
 
-const goalLabels: Record<NutritionProfile["goal"], string> = {
-  loss: "Perte de poids",
-  maintain: "Maintien",
-  muscle_gain: "Prise de muscle",
-  gain: "Prise de masse (poids)",
-};
-
-function getProductAdvice(
-  food: FoodSearchResult,
-  profile: NutritionProfile | null,
-) {
-  const goal = profile?.goal ?? "maintain";
-  const nutrition = food.per100g;
-  const nutriBase: Record<string, number> = { A: 88, B: 76, C: 62, D: 45, E: 28 };
-  let score = nutriBase[food.nutriScore] ?? 56;
-  const positives: string[] = [];
-  const cautions: string[] = [];
-
-  if (nutrition.protein >= 10) {
-    score += goal === "gain" || goal === "muscle_gain" ? 13 : 7;
-    positives.push(`${Math.round(nutrition.protein)} g de protéines/100 g`);
-  } else if (goal === "gain" || goal === "muscle_gain") {
-    score -= 8;
-    cautions.push("Peu protéiné pour votre objectif de progression musculaire");
-  }
-  if (nutrition.fiber >= 3) {
-    score += 7;
-    positives.push("Bonne source de fibres");
-  }
-  if (nutrition.sugars > 15) {
-    score -= 10;
-    cautions.push("Teneur élevée en sucres");
-  }
-  if (nutrition.saturatedFat > 5) {
-    score -= 8;
-    cautions.push("Riche en graisses saturées");
-  }
-  if (nutrition.salt > 1.5) {
-    score -= 8;
-    cautions.push("Produit salé");
-  }
-  if (goal === "loss") {
-    if (nutrition.calories <= 180) {
-      score += 10;
-      positives.push("Densité calorique modérée");
-    } else if (nutrition.calories > 320) {
-      score -= 14;
-      cautions.push("Portion à surveiller pour votre objectif");
-    }
-  }
-  if (goal === "gain" || goal === "muscle_gain") {
-    if (nutrition.calories >= 200 && nutrition.protein >= 10) {
-      score += 8;
-      positives.push("Énergie et protéines intéressantes pour votre objectif");
-    } else if (nutrition.calories < 100) {
-      cautions.push("À compléter avec une source d’énergie");
-    }
-  }
-  score = Math.max(0, Math.min(100, Math.round(score)));
-  const tone = score >= 75 ? "positive" : score >= 52 ? "moderate" : "caution";
-  const verdict =
-    tone === "positive"
-      ? "Bon choix pour votre objectif"
-      : tone === "moderate"
-        ? "Compatible, à intégrer avec équilibre"
-        : "À consommer occasionnellement";
-  const portionAdvice =
-    goal === "loss"
-      ? "Respectez la portion indiquée et associez-la à des légumes ou une source de protéines."
-      : goal === "gain" || goal === "muscle_gain"
-        ? "Utilisez ce produit dans un repas complet avec suffisamment de protéines et de glucides."
-        : "Intégrez ce produit dans une journée variée en tenant compte de votre total calorique."
-  return { goal, score, tone, verdict, portionAdvice, positives, cautions };
-}
-
 function Macro({
   label,
   value,
@@ -248,10 +166,11 @@ export function Nutrition({
   const [foodSearching, setFoodSearching] = useState(false);
   const [foodMessage, setFoodMessage] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
   const [scanMessage, setScanMessage] = useState("");
-  const [selectedBase, setSelectedBase] = useState<
-    FoodSearchResult["per100g"] | null
-  >(null);
+  const [readingProduct, setReadingProduct] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const scanRequest = useRef(0);
   const [selectedFood, setSelectedFood] = useState<FoodSearchResult | null>(
     null,
   );
@@ -413,18 +332,17 @@ export function Nutrition({
     setHistory(await loadNutritionHistory(user.uid));
     notify("Recette ajoutée au journal");
   };
-  const saveEntry = async () => {
-    if (!user || !form.name.trim()) return;
+  const saveEntry = async (portion: Portion = form, targetMeal: MealType = meal) => {
+    if (!user || !portion.name.trim() || saving) return;
+    setSaving(true);
     try {
       await addNutritionEntry(user.uid, {
-        date,
-        meal,
-        name: form.name.trim(),
-        quantity: Number(form.quantity) || 100,
-        calories: Number(form.calories) || 0,
-        protein: Number(form.protein) || 0,
-        carbs: Number(form.carbs) || 0,
-        fat: Number(form.fat) || 0,
+        date, meal: targetMeal, name: portion.name.trim(),
+        quantity: Number(portion.quantity) || 100,
+        calories: Number(portion.calories) || 0,
+        protein: Number(portion.protein) || 0,
+        carbs: Number(portion.carbs) || 0,
+        fat: Number(portion.fat) || 0,
       });
       setAddOpen(false);
       setForm({
@@ -435,7 +353,6 @@ export function Nutrition({
         carbs: 0,
         fat: 0,
       });
-      setSelectedBase(null);
       setSelectedFood(null);
       setBarcode("");
       await refresh();
@@ -443,6 +360,8 @@ export function Nutrition({
       notify("Aliment ajouté");
     } catch (error) {
       reportError(error);
+    } finally {
+      setSaving(false);
     }
   };
   const remove = async (entry: NutritionEntry) => {
@@ -485,7 +404,6 @@ export function Nutrition({
     }
   };
   const chooseFavorite = (food: FavoriteFood) => {
-    setSelectedBase(null);
     setSelectedFood(null);
     setForm({
       name: food.name,
@@ -501,6 +419,7 @@ export function Nutrition({
     setFoodMessage("");
     try {
       const products = await searchFoodFacts(input);
+      if (input.barcode && products[0]) { chooseFood(products[0]); return; }
       setFoodResults(products);
       if (!products.length)
         setFoodMessage(
@@ -516,36 +435,34 @@ export function Nutrition({
   };
   const chooseFood = (food: FoodSearchResult) => {
     setSelectedFood(food);
-    setSelectedBase(food.per100g);
-    setForm({
-      name: [food.name, food.brand].filter(Boolean).join(" · "),
-      quantity: 100,
-      calories: food.per100g.calories,
-      protein: food.per100g.protein,
-      carbs: food.per100g.carbs,
-      fat: food.per100g.fat,
-    });
+    setFoodMessage("");
     setFoodResults([]);
     setFoodQuery("");
     setBarcode(food.barcode);
   };
   const openScanner = () => {
+    scanRequest.current++;
+    setSelectedFood(null);
+    setReadingProduct(false);
+
     setFoodMessage("");
     setScanMessage("Ouverture de la caméra…");
     // Fermer le dialogue évite que la vue caméra native soit composée derrière
     // la fenêtre Radix sur certains appareils Android.
     setAddOpen(false);
-    window.setTimeout(() => setScannerOpen(true), 180);
+    setCameraReady(false);
+    setScannerOpen(true);
   };
   const closeScanner = () => {
     setScannerOpen(false);
     setAddOpen(true);
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!initialAction) return;
     if (initialAction === "recipes") setNutritionTab("recipes");
     else {
       setNutritionTab("journal");
+      setMeal(suggestedMeal());
       openScanner();
     }
     onActionHandled?.();
@@ -554,10 +471,8 @@ export function Nutrition({
     if (!scannerOpen) return;
     let stopped = false;
     let stream: MediaStream | null = null;
-    let timeout = 0;
     const stop = () => {
       stopped = true;
-      window.clearTimeout(timeout);
       stream?.getTracks().forEach((track) => track.stop());
     };
     const run = async () => {
@@ -571,40 +486,75 @@ export function Nutrition({
             };
           }
         ).BarcodeDetector;
-        if (!Detector)
-          throw new Error(
-            "Le scan caméra n’est pas disponible sur ce téléphone. Entrez le code manuellement.",
-          );
+        if (!navigator.mediaDevices?.getUserMedia)
+          throw new Error("Caméra indisponible. Saisissez le code manuellement.");
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
           audio: false,
         });
-        if (!videoRef.current) return;
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        setScanMessage("Placez le code-barres dans le cadre");
-        const detector = new Detector({
-          formats: ["ean_13", "ean_8", "upc_a", "upc_e"],
-        });
-        const detect = async () => {
-          if (stopped || !videoRef.current) return;
-          const found = await detector.detect(videoRef.current).catch(() => []);
-          const value = found[0]?.rawValue;
+        if (stopped || !videoRef.current) return stop();
+        const video = videoRef.current;
+        video.srcObject = stream;
+        await video.play();
+        if (stopped) return;
+        const reveal = () => {
+          if (stopped || videoRef.current !== video) return;
+          setCameraReady(true);
+          setScanMessage("Centrez le code-barres, lignes verticales");
+        };
+        if (typeof video.requestVideoFrameCallback === "function") {
+          video.requestVideoFrameCallback(reveal);
+        } else {
+          requestAnimationFrame(reveal);
+        }
+        let detector;
+        try {
+          if (Detector) detector = new Detector({
+            formats: ["ean_13", "ean_8", "upc_a", "upc_e"],
+          });
+        } catch {
+          // Some engines only support a subset of the requested formats.
+        }
+        let fallback: ReturnType<typeof import("./lib/foodBarcode").createFoodReader> | undefined;
+        let misses = 0;
+        while (!stopped && videoRef.current === video) {
+          let value: string | undefined;
+          if (detector) {
+            try {
+              // Some Android WebViews expose a detector that never resolves.
+              const found = await Promise.race([
+                detector.detect(video),
+                new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 900)),
+              ]);
+              if (!found) detector = undefined;
+              value = found?.[0]?.rawValue;
+            } catch {
+              detector = undefined;
+            }
+          }
+          if (stopped) return;
+          if (!value && (!detector || ++misses >= 8)) {
+            detector = undefined;
+            fallback ??= (await import("./lib/foodBarcode")).createFoodReader();
+            if (stopped) return;
+            value = fallback(video);
+          }
           if (value) {
+            setSelectedFood(null);
+            setFoodResults([]);
             setBarcode(value);
             setScannerOpen(false);
             stop();
             setAddOpen(true);
+            const request = ++scanRequest.current;
+            setReadingProduct(true);
             setFoodSearching(true);
             setFoodMessage("Code détecté. Recherche du produit…");
             try {
               const products = await searchFoodFacts({ barcode: value });
+              if (request !== scanRequest.current) return;
               if (products[0]) {
                 chooseFood(products[0]);
-                setFoodMessage(
-                  `Produit trouvé : ${products[0].name}. Vérifiez la portion puis appuyez sur Ajouter.`,
-                );
-                notify("Produit scanné et formulaire rempli");
               } else {
                 setFoodResults([]);
                 setFoodMessage(
@@ -612,22 +562,27 @@ export function Nutrition({
                 );
               }
             } catch (error) {
-              setFoodMessage(
-                error instanceof Error
-                  ? error.message
-                  : "Le produit n’a pas pu être chargé.",
-              );
+              if (request !== scanRequest.current) return;
+              const code = error instanceof Error && "code" in error ? error.code : "";
+              setFoodMessage(code === "functions/unauthenticated"
+                ? "Code lu. Connectez-vous pour rechercher le produit."
+                : "Code lu, mais la recherche a échoué. Vérifiez votre connexion puis appuyez sur Trouver.");
             } finally {
-              setFoodSearching(false);
+              if (request === scanRequest.current) {
+                setReadingProduct(false);
+                setFoodSearching(false);
+              }
             }
             return;
           }
-          timeout = window.setTimeout(() => void detect(), 250);
-        };
-        void detect();
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 250));
+        }
       } catch (error) {
+        if (stopped) return;
         setFoodMessage(
-          error instanceof Error ? error.message : "Caméra indisponible.",
+          error instanceof Error && error.name === "NotAllowedError"
+            ? "Autorisez la caméra dans les réglages de Repflow ou saisissez le code manuellement."
+            : "Lecture indisponible. Saisissez le code manuellement.",
         );
         setScannerOpen(false);
         setAddOpen(true);
@@ -646,10 +601,6 @@ export function Nutrition({
       protein: items.reduce((sum, item) => sum + item.protein, 0),
     };
   });
-  const productAdvice = useMemo(
-    () => (selectedFood ? getProductAdvice(selectedFood, nutritionProfile) : null),
-    [selectedFood, nutritionProfile],
-  );
   return (
     <div className="page nutrition-page">
       <div className="nutrition-heading">
@@ -897,9 +848,38 @@ export function Nutrition({
           />
         </>
       )}
-      <Dialog.Root open={addOpen} onOpenChange={setAddOpen}>
+      <Dialog.Root open={addOpen} onOpenChange={open => {
+        if (saving) return;
+        if (!open) {
+          scanRequest.current++;
+          setSelectedFood(null);
+          setReadingProduct(false);
+          setFoodSearching(false);
+          setFoodMessage("");
+        }
+        setAddOpen(open);
+      }}>
         <Dialog.Portal>
           <Dialog.Overlay className="modal-backdrop" />
+          {readingProduct || selectedFood ? (
+            <Dialog.Content className="product-sheet" onOpenAutoFocus={e=>e.preventDefault()}>
+              {readingProduct || !selectedFood ? (
+                <div className="pc-top">
+                  <Dialog.Title>Recherche du produit…</Dialog.Title>
+                  <Dialog.Description>{barcode}</Dialog.Description>
+                  <Dialog.Close aria-label="Fermer"><X/></Dialog.Close>
+                </div>
+              ) : (
+                <ProductCard food={selectedFood} goals={goals} totals={totals}
+                  profile={nutritionProfile} initialMeal={meal} date={date} busy={saving}
+                  favorite={favorites.some(item=>item.name===[selectedFood.name,selectedFood.brand].filter(Boolean).join(" · "))}
+                  onScan={openScanner}
+                  onFavorite={portion=>toggleFavorite({...portion,id:"",user_id:user?.uid??"",date,meal})}
+                  onSave={(portion,target)=>void saveEntry(portion,target)}
+                />
+              )}
+            </Dialog.Content>
+          ) : (
           <Dialog.Content className="confirm-dialog nutrition-dialog">
             <div className="modal-head">
               <Dialog.Title>Ajouter un aliment</Dialog.Title>
@@ -1002,62 +982,6 @@ export function Nutrition({
             <div className="nutrition-manual-divider">
               <span>Saisie et portion</span>
             </div>
-            {selectedFood && (
-              <section className="scanned-food-card">
-                {selectedFood.imageUrl ? (
-                  <img src={selectedFood.imageUrl} alt="" />
-                ) : (
-                  <span>
-                    <Apple />
-                  </span>
-                )}
-                <div>
-                  <small>PRODUIT SCANNÉ</small>
-                  <b>{selectedFood.name}</b>
-                  <p>{selectedFood.brand || "Marque non renseignée"}</p>
-                  <span className={`nutriscore-badge nutriscore-${selectedFood.nutriScore.toLowerCase() || "unknown"}`}>
-                    Nutri-Score {selectedFood.nutriScore || "non renseigné"}
-                  </span>
-                </div>
-                <strong>
-                  {Math.round(form.calories)}
-                  <small>kcal</small>
-                </strong>
-                <footer>
-                  <span>
-                    <b>{Math.round(form.protein * 10) / 10} g</b>Protéines
-                  </span>
-                  <span>
-                    <b>{Math.round(form.carbs * 10) / 10} g</b>Glucides
-                  </span>
-                  <span>
-                    <b>{Math.round(form.fat * 10) / 10} g</b>Lipides
-                  </span>
-                </footer>
-                {productAdvice && (
-                  <section className={`product-goal-advice ${productAdvice.tone}`}>
-                    <header>
-                      <span><Target /></span>
-                      <div>
-                        <small>CONSEIL POUR VOTRE OBJECTIF · {goalLabels[productAdvice.goal].toUpperCase()}</small>
-                        <b>{productAdvice.verdict}</b>
-                      </div>
-                      <strong>{productAdvice.score}<small>/100</small></strong>
-                    </header>
-                    <p>{productAdvice.portionAdvice}</p>
-                    <div className="product-advice-points">
-                      {productAdvice.positives.slice(0, 2).map((point) => (
-                        <span className="positive" key={point}><CircleCheck />{point}</span>
-                      ))}
-                      {productAdvice.cautions.slice(0, 2).map((point) => (
-                        <span className="caution" key={point}><TriangleAlert />{point}</span>
-                      ))}
-                    </div>
-                    <small className="product-advice-disclaimer">Conseil indicatif basé sur 100 g et sur votre profil. Il ne remplace pas un avis médical.</small>
-                  </section>
-                )}
-              </section>
-            )}
             <label>
               Repas
               <select
@@ -1093,14 +1017,6 @@ export function Nutrition({
                   setForm({
                     ...form,
                     quantity,
-                    ...(selectedBase
-                      ? {
-                          calories: (selectedBase.calories * quantity) / 100,
-                          protein: (selectedBase.protein * quantity) / 100,
-                          carbs: (selectedBase.carbs * quantity) / 100,
-                          fat: (selectedBase.fat * quantity) / 100,
-                        }
-                      : {}),
                   });
                 }}
               />
@@ -1134,21 +1050,24 @@ export function Nutrition({
               </Dialog.Close>
               <button
                 className="primary"
-                disabled={!form.name.trim()}
+                disabled={saving || !form.name.trim()}
                 onClick={() => void saveEntry()}
               >
                 Ajouter
               </button>
             </div>
           </Dialog.Content>
+          )}
         </Dialog.Portal>
       </Dialog.Root>
       {scannerOpen &&
         createPortal(
           <div className="barcode-scanner-overlay">
             <div>
-              <video ref={videoRef} muted playsInline />
-              <span className="scanner-frame" />
+              <div className="scanner-preview">
+                <video ref={videoRef} muted playsInline className={cameraReady ? "ready" : ""} />
+                <span className="scanner-frame" />
+              </div>
               <p>{scanMessage}</p>
               <button className="secondary" onClick={closeScanner}>
                 <X /> Fermer

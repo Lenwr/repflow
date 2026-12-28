@@ -9,6 +9,7 @@ const titles = {
   confidentialite: "Politique de confidentialité",
   cgu: "Conditions générales d’utilisation",
   assistance: "Assistance",
+  donnees: "Supprimer des données sans fermer mon compte Repflow",
   suppression: "Supprimer mon compte Repflow",
 };
 
@@ -112,6 +113,51 @@ function Legal({ page }: { page: keyof typeof titles }) {
         <a href="./">← Retour à Repflow</a>
         <h1>{titles[page]}</h1>
         {page === "suppression" && <DeleteForm />}
+        {page === "donnees" && (
+          <>
+            <p>
+              Vous pouvez supprimer une entrée de votre journal alimentaire ou
+              retirer un aliment de vos favoris. Votre compte reste actif.
+            </p>
+            <h2>Demander une suppression par e-mail</h2>
+            <ol>
+              <li>Écrivez à <strong>{contact}</strong> depuis l’adresse associée à votre compte Repflow.</li>
+              <li>Indiquez les données à supprimer et, si nécessaire, les dates concernées. Précisez si vous souhaitez effacer tout votre journal ou uniquement certaines entrées.</li>
+              <li>Envoyez le message sans mot de passe ni document médical. L’assistance pourra vous demander de confirmer votre identité avant de traiter la demande.</li>
+            </ol>
+            <p>
+              <a className="data-request" href={`mailto:${contact}?subject=${encodeURIComponent("Repflow – Suppression de données sans fermeture du compte")}&body=${encodeURIComponent("Bonjour,\nJe souhaite conserver mon compte Repflow et supprimer les données suivantes :\n\nPériode concernée :\n")}`}>
+                Préparer ma demande par e-mail
+              </a>
+            </p>
+            <h2>Supprimer directement dans Repflow</h2>
+            <p>
+              Dans « Nutrition », ouvrez le jour concerné et touchez la corbeille
+              à côté de l’aliment. Répétez cette action pour chaque entrée à retirer.
+              Pour retirer un favori, désélectionnez son étoile.
+            </p>
+            <h2>Données supprimées et conservées</h2>
+            <p>
+              Supprimer une entrée efface l’enregistrement du repas concerné,
+              y compris la quantité et les valeurs nutritionnelles associées.
+              Retirer un favori supprime uniquement son inscription dans vos favoris.
+              Ces deux actions sont indépendantes.
+            </p>
+            <p>
+              Votre profil, vos identifiants, vos objectifs, vos séances,
+              vos messages et les éléments non concernés restent associés à
+              votre compte jusqu’à leur suppression.
+            </p>
+            <h2>Durée de conservation supplémentaire</h2>
+            <p>
+              Une fois la suppression effectuée, les entrées supprimées ne
+              figurent plus dans la base active. Firestore conserve un historique
+              technique des versions pendant une heure. Aucune sauvegarde
+              planifiée de cette base n’est configurée. Cette durée concerne les
+              entrées et favoris, pas les échanges par e-mail avec l’assistance.
+            </p>
+          </>
+        )}
         {page === "assistance" && (
           <>
             <h2>Connexion et compte</h2>

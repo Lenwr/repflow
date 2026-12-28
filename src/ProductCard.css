@@ -1,0 +1,231 @@
+﻿.product-sheet {
+  position: fixed;
+  z-index: 20000;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 480px);
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  color: #163d34;
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -10px 50px #122e2526;
+  padding: 14px 20px calc(15px + env(safe-area-inset-bottom));
+  font-size: 14px;
+  line-height: 1.4;
+  outline: none;
+}
+.product-sheet button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.product-sheet button:disabled {
+  opacity: 0.5;
+}
+.product-sheet svg {
+  width: 19px;
+  height: 19px;
+}
+.pc-top,
+.pc-product,
+.pc-portion,
+.pc-tip b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pc-top > :first-child {
+  margin-right: auto;
+}
+.pc-top > span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  color: #527167;
+}
+.pc-top button {
+  width: 42px;
+  border-radius: 50%;
+  background: #f2f6f3;
+}
+.pc-top button[aria-pressed="true"] {
+  color: #b4404d;
+}
+.pc-product {
+  margin: 12px 0 16px;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.pc-product > img,
+.pc-product > span {
+  width: 72px;
+  height: 80px;
+  flex-shrink: 0;
+  object-fit: contain;
+  background: #f6f8f6;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+.product-sheet h2 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin: 0;
+}
+.product-sheet p {
+  color: #5f736d;
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.pc-values {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 16px 2px;
+  background: #173d34;
+  color: #e0eae4;
+  border-radius: 17px;
+}
+.pc-values span {
+  display: grid;
+  text-align: center;
+  gap: 3px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.pc-values span + span {
+  border-left: 1px solid #ffffff25;
+}
+.pc-values b {
+  font-size: clamp(13px, 3.8vw, 16px);
+  color: white;
+}
+.pc-values span:first-child b {
+  color: #def97a;
+}
+.pc-portion {
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+.pc-portion button,
+.pc-portion label,
+.pc-meals button[aria-pressed] {
+  border: 1px solid #d5e0dc;
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.pc-portion button[aria-pressed="true"],
+.pc-meals button[aria-pressed="true"] {
+  border-color: #356a56;
+  background: #edf6eb;
+}
+.pc-portion label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+  min-width: 85px;
+  height: 42px;
+}
+.pc-portion input {
+  border: 0;
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+  text-align: right;
+  background: white;
+  color: inherit;
+}
+.pc-tip {
+  border-radius: 16px;
+  background: #f0f6e8;
+  color: #375447;
+  padding: 13px 15px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pc-tip b {
+  margin-bottom: 4px;
+  color: #163d34;
+}
+.product-sheet details {
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+.product-sheet summary {
+  padding: 12px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.product-sheet details div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+}
+.product-sheet small {
+  display: block;
+  text-align: center;
+  color: #60756c;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.product-sheet .pc-primary {
+  background: #dafa72;
+  border-radius: 14px;
+  width: 100%;
+  min-height: 50px;
+  font-size: 15px;
+}
+.product-sheet .pc-scan {
+  margin: 6px auto 0;
+  font-size: 13px;
+}
+.pc-meals {
+  display: grid;
+  gap: 10px;
+}
+.pc-meals strong {
+  font-size: 13px;
+  color: #597169;
+}
+.pc-meals button[aria-pressed] {
+  justify-content: space-between;
+  min-height: 50px;
+  font-size: 15px;
+}
+@media (min-width: 700px) {
+  .product-sheet {
+    bottom: 50%;
+    transform: translate(-50%, 50%);
+    border-radius: 26px;
+  }
+}
+@media (max-width: 699px) and (prefers-reduced-motion: no-preference) {
+  .product-sheet {
+    animation: product-rise 180ms ease-out;
+  }
+  @keyframes product-rise {
+    from {
+      transform: translate(-50%, 32px);
+      opacity: 0;
+    }
+    to {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+  }
+}

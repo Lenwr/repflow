@@ -142,7 +142,7 @@ export function MessagingProvider({ children }: { children: ReactNode }) {
   const openVideo = (memberId: string) =>
     setRequestedVideo({ memberId, sequence: Date.now() });
   useEffect(() => {
-    if (!userId || !Capacitor.isNativePlatform()) return;
+    if (!userId || !Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("PushNotifications")) return;
     let active = true;
     const listeners: Array<{ remove: () => Promise<void> }> = [];
     const tokenId = async (token: string) => {
