@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Repflow</string>
+    <string name="title_activity_main">Repflow</string>
+    <string name="package_name">com.repflow.app</string>
+    <string name="custom_url_scheme">com.repflow.app</string>
+</resources>

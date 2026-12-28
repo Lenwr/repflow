@@ -1,3 +1,4 @@
+import { upperBound } from "./lib/packageLabel";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -116,11 +117,13 @@ function Macro({
   value,
   goal,
   unit = "g",
+  bounded = false,
 }: {
   label: string;
   value: number;
   goal: number;
   unit?: string;
+  bounded?: boolean;
 }) {
   const percent = Math.min(100, Math.round((value / Math.max(1, goal)) * 100));
   return (
@@ -128,7 +131,7 @@ function Macro({
       <div>
         <b>{label}</b>
         <span>
-          {Math.round(value)} / {goal} {unit}
+          {bounded ? upperBound(value) : Math.round(value)} / {goal} {unit}
         </span>
       </div>
       <i>
@@ -176,7 +179,7 @@ export function Nutrition({
   );
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [meal, setMeal] = useState<MealType>("breakfast");
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<Portion>({
     name: "",
     quantity: 100,
     calories: 0,
@@ -343,6 +346,7 @@ export function Nutrition({
         protein: Number(portion.protein) || 0,
         carbs: Number(portion.carbs) || 0,
         fat: Number(portion.fat) || 0,
+        fatUpperBound: !!portion.fatUpperBound,
       });
       setAddOpen(false);
       setForm({
@@ -412,6 +416,7 @@ export function Nutrition({
       protein: food.protein,
       carbs: food.carbs,
       fat: food.fat,
+      fatUpperBound: food.fatUpperBound,
     });
   };
   const lookupFood = async (input: { query?: string; barcode?: string }) => {
@@ -692,7 +697,7 @@ export function Nutrition({
                 goal={goals.protein}
               />
               <Macro label="Glucides" value={totals.carbs} goal={goals.carbs} />
-              <Macro label="Lipides" value={totals.fat} goal={goals.fat} />
+              <Macro label="Lipides" bounded={entries.some(item => item.fatUpperBound)} value={totals.fat} goal={goals.fat} />
             </div>
           </section>
           <section className="nutrition-week-card">
@@ -793,7 +798,7 @@ export function Nutrition({
                           <b>{item.name}</b>
                           <small>
                             {item.quantity} g · P {Math.round(item.protein)} · G{" "}
-                            {Math.round(item.carbs)} · L {Math.round(item.fat)}
+                            {Math.round(item.carbs)} · L {item.fatUpperBound ? upperBound(item.fat) : Math.round(item.fat)}
                           </small>
                         </span>
                         <strong>{Math.round(item.calories)} kcal</strong>
@@ -870,7 +875,7 @@ export function Nutrition({
                   <Dialog.Close aria-label="Fermer"><X/></Dialog.Close>
                 </div>
               ) : (
-                <ProductCard food={selectedFood} goals={goals} totals={totals}
+                <ProductCard food={selectedFood} goals={goals} totals={totals} fatBounded={entries.some(item => item.fatUpperBound)}
                   profile={nutritionProfile} initialMeal={meal} date={date} busy={saving}
                   favorite={favorites.some(item=>item.name===[selectedFood.name,selectedFood.brand].filter(Boolean).join(" · "))}
                   onScan={openScanner}
@@ -1038,7 +1043,7 @@ export function Nutrition({
                     min="0"
                     value={form[key]}
                     onChange={(event) =>
-                      setForm({ ...form, [key]: Number(event.target.value) })
+                      setForm({ ...form, [key]: Number(event.target.value), ...(key === "fat" ? {fatUpperBound:false} : {}) })
                     }
                   />
                 </label>
@@ -1069,7 +1074,7 @@ export function Nutrition({
                 <span className="scanner-frame" />
               </div>
               <p>{scanMessage}</p>
-              <button className="secondary" onClick={closeScanner}>
+              <button className="secondary" data-repflow-back="" onClick={closeScanner}>
                 <X /> Fermer
               </button>
             </div>

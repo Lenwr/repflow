@@ -1,3 +1,4 @@
+import { useAndroidBack } from "./lib/useAndroidBack";
 import { RpeTarget, RpeScale, RpeHistory } from "./Rpe";
 import { validRpe, exerciseRatings, type ExerciseRating } from "./lib/rpe";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -440,6 +441,21 @@ function App() {
   const [activeRestoreReady, setActiveRestoreReady] = useState(false);
   const [effort, setEffort] = useState<Effort | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const trail = useRef<Screen[]>(["home"]);
+  useEffect(() => {
+    const stack = trail.current;
+    if (screen === "home") trail.current = ["home"];
+    else if (stack[stack.length - 1] !== screen) stack.push(screen);
+  }, [screen]);
+  useAndroidBack(() => {
+    if (mobileMenuOpen) setMobileMenuOpen(false);
+    else if (importOpen) setImportOpen(false);
+    else if (screen !== "home") {
+      trail.current.pop();
+      setScreen(trail.current[trail.current.length - 1] ?? "home");
+    } else return false;
+    return true;
+  });
   const [toolPreset, setToolPreset] = useState<ToolPreset | null>(null);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [selectedProgramId, setSelectedProgramId] = useState("");
@@ -7870,7 +7886,7 @@ function MobileNav({
       ) : (
         <div className="nutrition-quick-wrap">
           {nutritionMenuOpen && (
-            <div className="nutrition-quick-menu" role="menu">
+            <div className="nutrition-quick-menu" role="menu" data-repflow-back="" onClick={() => setNutritionMenuOpen(false)}>
               <button
                 onClick={() => {
                   onNutritionAction("scanner");

@@ -1,3 +1,4 @@
+import { applyPackageLabel } from "./packageLabel";
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { firestore } from "./firebase";
 import { httpsCallable } from "firebase/functions";
@@ -15,6 +16,7 @@ export type NutritionEntry = {
   protein: number;
   carbs: number;
   fat: number;
+  fatUpperBound?: boolean;
 };
 export type NutritionGoals = { calories: number; protein: number; carbs: number; fat: number };
 export type NutritionProfile = {
@@ -35,6 +37,7 @@ export type FoodSearchResult = {
   imageUrl: string;
   nutriScore: string;
   novaGroup: number;
+  labelLimits?: { fiber: number; fat: number };
   per100g: {
     calories: number;
     protein: number;
@@ -46,7 +49,7 @@ export type FoodSearchResult = {
     salt: number;
   };
 };
-export type FavoriteFood = { id: string; user_id: string; name: string; quantity: number; calories: number; protein: number; carbs: number; fat: number };
+export type FavoriteFood = { fatUpperBound?: boolean; id: string; user_id: string; name: string; quantity: number; calories: number; protein: number; carbs: number; fat: number };
 
 export const defaultNutritionGoals: NutritionGoals = { calories: 2200, protein: 150, carbs: 250, fat: 70 };
 export const defaultNutritionProfile: NutritionProfile = {
@@ -121,9 +124,9 @@ export async function loadFavoriteFoods(userId: string) {
 export async function saveFavoriteFood(userId: string, entry: NutritionEntry) {
   const favorite = await addDoc(collection(firestore, "nutrition_favorites"), {
     user_id: userId, name: entry.name, quantity: entry.quantity, calories: entry.calories,
-    protein: entry.protein, carbs: entry.carbs, fat: entry.fat, created_at: serverTimestamp(),
+    protein: entry.protein, carbs: entry.carbs, fat: entry.fat, fatUpperBound: !!entry.fatUpperBound, created_at: serverTimestamp(),
   });
-  return { id: favorite.id, user_id: userId, name: entry.name, quantity: entry.quantity, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat } as FavoriteFood;
+  return { id: favorite.id, user_id: userId, name: entry.name, quantity: entry.quantity, calories: entry.calories, protein: entry.protein, carbs: entry.carbs, fat: entry.fat, fatUpperBound: !!entry.fatUpperBound } as FavoriteFood;
 }
 
 export async function deleteFavoriteFood(userId: string, favorite: FavoriteFood) {
@@ -134,5 +137,5 @@ export async function deleteFavoriteFood(userId: string, favorite: FavoriteFood)
 export async function searchFoodFacts(input: { query?: string; barcode?: string }) {
   const callable = httpsCallable<typeof input, { products: FoodSearchResult[] }>(firebaseFunctions, "searchOpenFoodFacts");
   const response = await callable(input);
-  return response.data.products;
+  return response.data.products.map(applyPackageLabel);
 }

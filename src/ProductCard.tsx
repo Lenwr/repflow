@@ -1,3 +1,4 @@
+import { upperBound } from "./lib/packageLabel";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -43,7 +44,11 @@ const labels = {
 };
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const fmt = (n: number) => number.format(n);
-export type Portion = NutritionGoals & { name: string; quantity: number };
+export type Portion = NutritionGoals & {
+  name: string;
+  quantity: number;
+  fatUpperBound?: boolean;
+};
 function advice(
   goal: NutritionProfile["goal"] | undefined,
   portion: Portion,
@@ -77,6 +82,7 @@ type Props = {
   food: FoodSearchResult;
   goals: NutritionGoals;
   totals: NutritionGoals;
+  fatBounded: boolean;
   profile: NutritionProfile | null;
   initialMeal: MealType;
   date: string;
@@ -91,6 +97,7 @@ export function ProductCard({
   profile,
   goals,
   totals,
+  fatBounded,
   date,
   initialMeal,
   favorite,
@@ -118,7 +125,11 @@ export function ProductCard({
     calories: scale(base.calories),
     protein: scale(base.protein),
     carbs: scale(base.carbs),
-    fat: scale(base.fat),
+    fat:
+      food.labelLimits && valid
+        ? (food.labelLimits.fat * quantity) / 100
+        : scale(base.fat),
+    fatUpperBound: !!food.labelLimits,
   };
   const goal =
     profile && (profile.weightKg || profile.goal !== "maintain")
@@ -131,6 +142,8 @@ export function ProductCard({
         {choosing ? (
           <button
             aria-label="Retour au produit"
+            data-repflow-back=""
+            disabled={busy}
             onClick={() => setChoosing(false)}
           >
             <ArrowLeft />
@@ -155,7 +168,11 @@ export function ProductCard({
             <Heart fill={favorite ? "currentColor" : "none"} />
           </button>
         )}
-        <Dialog.Close disabled={busy} aria-label="Fermer">
+        <Dialog.Close
+          data-repflow-back={choosing ? undefined : ""}
+          disabled={busy}
+          aria-label="Fermer"
+        >
           <X />
         </Dialog.Close>
       </div>
@@ -214,21 +231,87 @@ export function ProductCard({
         </div>
       ) : (
         <>
+          <div className="pc-projection">Objectifs du jour après ajout</div>
           <div className="pc-values">
             {(
               [
-                ["kcal", Math.round(portion.calories)],
-                ["Protéines", portion.protein],
-                ["Glucides", portion.carbs],
-                ["Lipides", portion.fat],
+                ["calories", "kcal", "#60ce82"],
+                ["protein", "Protéines (g)", "#ff815f"],
+                ["carbs", "Glucides (g)", "#9982f6"],
+                ["fat", "Lipides (g)", "#f5b52d"],
               ] as const
-            ).map(([label, n]) => (
-              <span key={label}>
-                <b>{valid ? fmt(n) + (label === "kcal" ? "" : " g") : "—"}</b>
-                {label}
-              </span>
-            ))}
+            ).map(([key, label, color]) => {
+              const target = goals[key];
+              const consumed = totals[key];
+              const amount = portion[key];
+              const bounded = key === "fat" && !!food.labelLimits;
+              const approximate = bounded || (key === "fat" && fatBounded);
+              const before =
+                target > 0 ? Math.min(100, (100 * consumed) / target) : 0;
+              const projected =
+                target > 0 && valid
+                  ? (100 * (consumed + amount)) / target
+                  : null;
+              const added =
+                projected === null
+                  ? 0
+                  : Math.max(0, Math.min(100, projected) - before);
+              const value = bounded
+                ? upperBound(amount)
+                : fmt(key === "calories" ? Math.round(amount) : amount);
+              const percent =
+                projected === null
+                  ? "—"
+                  : (approximate
+                      ? upperBound(Math.ceil(projected * 10) / 10)
+                      : fmt(Math.round(projected * 10) / 10)) + " %";
+              return (
+                <span key={key}>
+                  <b>
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                      <circle cx="32" cy="32" r="29" stroke="#e6ede8" />
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="29"
+                        stroke="#173d34"
+                        pathLength="100"
+                        strokeDasharray={before + " 100"}
+                      />
+                      <circle
+                        cx="32"
+                        cy="32"
+                        r="29"
+                        stroke={color}
+                        pathLength="100"
+                        strokeDashoffset={-before}
+                        strokeDasharray={added + " 100"}
+                      />
+                    </svg>
+                    {valid ? value : "—"}
+                  </b>
+                  {label}
+                  <strong>{percent}</strong>
+                </span>
+              );
+            })}
           </div>
+          <div className="pc-legend">
+            <span>Déjà pris</span>
+            <span>Cette portion</span>
+            <span>Restant</span>
+          </div>
+          <div className="pc-fiber">
+            <span>Fibres alimentaires</span>
+            <strong>
+              {valid && Number.isFinite(base.fiber)
+                ? (food.labelLimits
+                    ? upperBound((food.labelLimits.fiber * quantity) / 100)
+                    : fmt(scale(base.fiber))) + " g"
+                : "—"}
+            </strong>
+          </div>
+
           <div className="pc-portion">
             <button
               aria-pressed={quantity === 100}
@@ -273,7 +356,7 @@ export function ProductCard({
               [
                 ["Sucres", base.sugars],
                 ["Graisses saturées", base.saturatedFat],
-                ["Fibres", base.fiber],
+
                 ["Sel", base.salt],
               ] as const
             ).map(([label, value]) => (
@@ -302,7 +385,10 @@ export function ProductCard({
             <ScanBarcode />
             Scanner un autre produit
           </button>
-          <small>Open Food Facts · ODbL</small>
+          <small>
+            {food.labelLimits && "Valeurs de l’étiquette du pot Délisse · "}Open
+            Food Facts · ODbL
+          </small>
         </>
       )}
     </>

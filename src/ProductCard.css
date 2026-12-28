@@ -90,30 +90,59 @@
   margin: 4px 0 0;
   font-size: 13px;
 }
+
+.pc-product > img,
+.pc-product > span {
+  width: 88px;
+  height: 94px;
+}
 .pc-values {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 16px 2px;
-  background: #173d34;
-  color: #e0eae4;
-  border-radius: 17px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding-top: 6px;
 }
 .pc-values span {
   display: grid;
-  text-align: center;
-  gap: 3px;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.pc-values span + span {
-  border-left: 1px solid #ffffff25;
+  justify-items: center;
+  gap: 6px;
+  font-size: clamp(10px, 2.8vw, 12px);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .pc-values b {
-  font-size: clamp(13px, 3.8vw, 16px);
+  position: relative;
+  width: min(100%, 74px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: clamp(12px, 3.35vw, 15px);
+  font-variant-numeric: tabular-nums;
+}
+.pc-values b svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+}
+.pc-values circle + circle {
+  transition: stroke-dasharray 0.22s;
+}
+.pc-fiber {
+  margin-top: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #173d34;
   color: white;
 }
-.pc-values span:first-child b {
+.pc-fiber strong {
   color: #def97a;
 }
 .pc-portion {
@@ -227,5 +256,55 @@
       transform: translate(-50%, 0);
       opacity: 1;
     }
+  }
+}
+.pc-projection {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+.pc-values strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.pc-values b svg {
+  stroke-width: 5;
+}
+.pc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 15px;
+  margin-top: 12px;
+  color: #51655c;
+  font-size: 11px;
+}
+.pc-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pc-legend span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #173d34;
+}
+.pc-legend span:nth-child(2)::before {
+  background: conic-gradient(
+    #60ce82 25%,
+    #ff815f 25% 50%,
+    #9982f6 50% 75%,
+    #f5b52d 75%
+  );
+}
+.pc-legend span:last-child::before {
+  background: #e6ede8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pc-values circle + circle {
+    transition: none;
   }
 }
