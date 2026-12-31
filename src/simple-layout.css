@@ -1,0 +1,53 @@
+﻿.more-panel{border:1px solid var(--line);border-radius:16px;background:white;margin:12px 0;overflow:hidden}
+.more-panel>summary,.set-options summary,.food-code summary{cursor:pointer;font-size:15px;line-height:1.35;color:var(--green);font-weight:650;padding:16px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.more-panel>summary::-webkit-details-marker,.set-options summary::-webkit-details-marker,.food-code summary::-webkit-details-marker{display:none}
+.more-panel>summary:after,.set-options summary:after,.food-code summary:after{content:"";flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px 0}
+:is(.more-panel,.set-options,.food-code)[open]>summary:after{transform:rotate(225deg);margin-bottom:-4px}
+.more-panel[open]>summary{border-bottom:1px solid var(--line)}
+.page .more-panel>section{margin:0;border:0;border-radius:0;box-shadow:none;padding:16px}
+.more-panel .danger-zone{flex-wrap:wrap}
+.coach-week{color:var(--muted);margin:14px 0 24px}
+.set-options summary,.food-code summary{font-size:14px;padding:12px 4px}
+.set-options[open] summary{margin-bottom:8px}
+.composer-start{display:grid;justify-items:center;gap:12px;text-align:center;padding:clamp(28px,9vh,100px) 20px;color:var(--muted)}
+.composer-start b{color:var(--green);font-size:19px}
+.composer-start span{max-width:290px;line-height:1.5}
+.rf-grid .rf-meta label{display:flex;align-items:center;gap:6px}
+.rf-grid .rf-meta input{flex:none}
+.rf-grid .rf-summary{font-size:14px;color:var(--green)}
+.rf-grid .rf-watch{margin:0 0 5px auto;font-size:13px}
+.nutrition-page .nutrition-meal header:last-child{border:0}
+.nutrition-page .nutrition-meal header{padding:10px 14px}
+.nutrition-page .nutrition-meal header button{width:44px;height:44px}
+.nutrition-page .nutrition-meals{gap:9px;margin-bottom:18px}
+.nutrition-dialog .food-code .barcode-line{grid-template-columns:20px minmax(0,1fr) auto}
+.nutrition-dialog .food-scan{margin-top:12px;justify-content:center;gap:8px}
+.nutrition-page .nutrition-heading h1{margin:0}
+@media(max-width:720px){
+.nutrition-page .nutrition-summary{grid-template-columns:auto minmax(0,1fr);padding:16px 14px;gap:14px;margin-bottom:14px}
+.nutrition-page .calorie-ring{height:clamp(92px,27vw,122px);width:clamp(92px,27vw,122px)}
+.nutrition-page .calorie-ring:after{inset:8px}
+.nutrition-page .calorie-ring strong{font-size:23px}
+.nutrition-page .calorie-ring small{font-size:10px}
+.nutrition-summary-copy>span{font-size:14px;margin-bottom:10px}
+.nutrition-page .nutrition-macro{margin-top:9px}
+.nutrition-page .nutrition-macro>div{flex-wrap:wrap;gap:3px}
+.nutrition-page .nutrition-date{margin:10px 0}
+.nutrition-page .nutrition-tabs{margin:12px 0}
+.nutrition-page .nutrition-heading{margin-bottom:8px}
+.rf-grid .rf-series input{min-width:0}
+}
+
+.rf-line .set-title{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35;padding:5px}
+.progress-overview .progress-insight{position:relative;overflow:hidden;grid-template-columns:auto minmax(0,1fr)}
+.progress-overview .progress-insight h2{color:white;overflow-wrap:anywhere}
+.progress-overview .stats-grid .stat{min-width:0;padding:14px}
+.progress-overview .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.progress-overview h1,.profile-overview h1{margin-top:0}
+.progress-overview select{max-width:100%}
+.attention-list .coach-followup{grid-template-columns:auto minmax(0,1fr) auto}
+@media(max-width:780px){
+.progress-overview .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.progress-overview .stat{overflow-wrap:anywhere}
+}
+

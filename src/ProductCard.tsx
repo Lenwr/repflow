@@ -41,6 +41,7 @@ const labels = {
   maintain: "Maintien",
   gain: "Prise de masse",
   muscle_gain: "Prise de muscle",
+  performance:"Performance",
 };
 const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const fmt = (n: number) => number.format(n);

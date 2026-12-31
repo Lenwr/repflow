@@ -1,0 +1,38 @@
+﻿.member-shell .top-actions{margin-left:auto}
+.member-shell .member-shortcut{display:grid;place-items:center;width:42px;height:44px;background:transparent;color:var(--green);border:none;border-radius:12px;padding:0}
+.member-shell .member-shortcut:hover,.training-links button:hover,.today-summary button:hover{background:#edf4eb}
+.member-shell .member-today{max-width:820px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.member-today header .eyebrow{text-transform:uppercase;letter-spacing:.1em}
+.member-today header h1{margin:5px 0 0;letter-spacing:-.04em;overflow-wrap:anywhere}
+.today-workout{background:#153e33;color:white;border-radius:24px;padding:clamp(22px,4vw,36px);display:flex;flex-direction:column;align-items:flex-start}
+.today-workout>span{font-size:13px;font-weight:650;color:#dff56d}
+.today-workout h2{color:white;letter-spacing:-.03em;font-size:clamp(25px,3vw,34px);line-height:1.16;margin:9px 0 0;overflow-wrap:anywhere;max-width:100%}
+.member-today .today-workout p{display:flex;align-items:center;gap:6px;color:#dae9e1;margin:8px 0 0;font-size:14px}
+.today-workout button{border:0;background:#dff56d;color:#153e33;margin-top:24px;border-radius:14px;font-weight:750;display:flex;justify-content:center;align-items:center;gap:9px;min-height:52px;font-size:16px;padding:12px 24px}
+.today-workout .today-detail{margin:6px 0 -10px;background:transparent;color:white;font-size:14px;font-weight:500;min-height:44px;padding:8px 0}
+.today-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.today-summary button{display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-radius:18px;background:white;padding:18px;text-align:left;color:#536d63;font-size:14px}
+.today-summary button>svg{margin-left:auto}
+.today-summary b{display:block;color:var(--green);font-size:17px;margin-top:4px}
+.today-ring{flex:none;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;color:var(--green)}
+.today-ring:before,.today-ring svg{grid-area:1/1}
+.today-ring:before{content:"";width:40px;height:40px;border-radius:50%;background:white}
+.today-help{display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:0;color:var(--green);font-size:14px;font-weight:600;min-height:44px;justify-self:center}
+.training-links{display:flex;gap:10px;margin-bottom:24px}
+.training-links button{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:13px;background:white;min-height:48px;color:var(--green);font-weight:650;padding:8px}
+.training-links svg{width:19px;height:19px}
+@media(max-width:900px){
+ .member-shell .topbar .avatar.small,.member-shell .topbar .demo-pill{display:none}
+ .member-shell .mobile-nav button{font-size:11px}
+ .member-shell .member-today{gap:16px}
+ .today-summary{grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+ .today-summary button{padding:16px;border:0;border-radius:0}
+ .today-summary button+button{border-top:1px solid var(--line)}
+ .today-workout button{width:100%;padding-inline:6px}
+ .training-links{gap:6px}
+ .training-links button{flex-direction:column;font-size:13px;gap:4px}
+}
+
+.today-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.today-title button{display:flex;align-items:center;gap:6px;flex-shrink:0;min-height:44px;background:white;border:1px solid var(--line);border-radius:14px;color:var(--green);font-size:14px;font-weight:650;padding:8px 12px}
+@media(max-width:390px){.member-shell .topbar{gap:4px;padding-inline:8px}.member-shell .top-actions{gap:0}.member-shell .brand.mobile{gap:4px;font-size:16px}.member-shell .top-actions .member-shortcut{width:38px}}

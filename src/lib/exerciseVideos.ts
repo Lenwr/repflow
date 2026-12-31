@@ -1,96 +1,104 @@
-import { normalizeName, type CatalogExercise } from "./exerciseCatalog";
-import { movementSteps, localizeVideoName } from "./movementGuide";
+import { getBlob, ref } from "firebase/storage";
+import { firebaseStorage, firebaseAuth } from "./firebase";
+import { Capacitor } from "@capacitor/core";
+import { findCatalogExercise, type CatalogExercise } from "./exerciseCatalog";
+import { frenchSteps, locations } from "./moveKitGuide";
+import matches from "./movekitMatches.json";
 
 export type VideoExercise = CatalogExercise & {
-  author: string;
-  gifUrl?: string;
-  originalName?: string;
-  animationName?: string;
+  patterns: string[];
+  places: string[];
+  videoUrl: string;
+  legacyIds: string[];
+};
+type RecordMK = {
+  slug: string;
+  name: string;
+  aliases: string[];
+  equipment: string[];
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  movementPattern: string[];
+  difficulty: string;
 };
 
+export async function readMoveKit(path: string, signal: AbortSignal) {
+  if (!/^movekit\/[a-z0-9-]+\.(mp4|webp|json)$/.test(path))
+    throw Error("Fichier MoveKit invalide");
+  if (
+    import.meta.env.VITE_MOVEKIT_PIXEL === "1" &&
+    Capacitor.getPlatform() === "android"
+  ) {
+    const url = Capacitor.convertFileSrc(
+      "file:///data/user/0/com.repflow.app/no_backup/" + path,
+    );
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw Error("Fichier MoveKit absent du Pixel");
+    return response.blob();
+  }
+  if (
+    import.meta.env.DEV &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+  ) {
+    const r = await fetch("/." + path, { signal });
+    if (!r.ok || r.headers.get("content-type")?.includes("text/html"))
+      throw Error("Import MoveKit absent");
+    return r.blob();
+  }
+  await firebaseAuth.authStateReady();
+  signal.throwIfAborted();
+  return getBlob(ref(firebaseStorage, path));
+}
+
+const labels: Record<string, string> = {
+  bodyweight: "body only",
+  "cable machine": "cable",
+  core: "abdominals",
+  back: "middle back",
+  trapezius: "traps",
+};
+const label = (s: string) => labels[s.toLowerCase()] ?? s.toLowerCase();
+const bySlug: Record<string, { name?: string; ids: string[] }> = matches;
+let cached: VideoExercise[] | undefined;
 export async function loadVideoCatalog(
   signal: AbortSignal,
 ): Promise<VideoExercise[]> {
-  const response = await fetch("/data/verified-exercises.json?format=gif-v1", { signal });
-  if (!response.ok) throw new Error("Catalogue d’exercices indisponible");
-  const items: VideoExercise[] = await response.json();
-  const videos = items;
-  // Alejor-Dev/ejercicios-dataset (ExerciseDB v1) is for non-commercial research only.
-  for (const video of videos) {
-    video.originalName = video.name;
-    video.name = localizeVideoName(video.name);
-    video.instructions = movementSteps(video.name);
-  }
-  const { default: index } = await import("./exerciseAnimations.json");
-  const names: Record<string, string> = (
-    await import("./exerciseNames.fr.json")
-  ).default;
-  const suffix: Record<string, string> = {
-    barbell: "à la barre",
-    dumbbell: "aux haltères",
-    cable: "à la poulie",
-    band: "avec élastique",
-    "resistance band": "avec élastique",
-    "ez barbell": "à la barre EZ",
-    "smith machine": "à la barre guidée",
-    "leverage machine": "à la machine",
-    kettlebell: "avec kettlebell",
-    weighted: "avec lest",
-    "medicine ball": "avec ballon lesté",
-  };
-  const links: Record<string, string> = index.links;
-  const base =
-    "https://raw.githubusercontent.com/Alejor-Dev/ejercicios-dataset/main/videos/";
-  const linked = new Set<string>();
-  for (const video of videos) {
-    const file = links[video.id];
-    if (!file) continue;
-    video.gifUrl = base + file;
-    linked.add(file);
-  }
-  for (const [
-    file,
-    name,
-    equipment,
-    target,
-    secondaryMuscles,
-  ] of index.data as [string, string, string, string, string[]][]) {
-    const label = names[file];
-    const detail = suffix[equipment];
-    const title =
-      detail && !label.includes(detail.replace(/^(aux |avec )/, ""))
-        ? label + " " + detail
-        : label;
-    if (linked.has(file)) {
-      const match = videos.find((v) => links[v.id] === file)!;
-      match.sourceId = "exdb-" + file.slice(0, -4);
-      match.animationName = name;
-      match.primaryMuscles = [target];
-      match.secondaryMuscles = secondaryMuscles;
-      continue;
-    }
-    videos.push({
-      id: "exdb-" + file.slice(0, -4),
-      name: title,
-      englishName: name,
-      equipment,
-      primaryMuscles: [target],
-      secondaryMuscles,
-      images: [],
-      instructions: movementSteps(title),
-      author: "ExerciseDB",
-      gifUrl: base + file,
-    });
-  }
-  // Keep the original guides available for saved workouts without a linked GIF.
-  return [...videos.filter(item => item.gifUrl), ...videos.filter(item => !item.gifUrl)];
+  if (cached) return cached;
+  const raw: RecordMK[] = JSON.parse(
+    await (await readMoveKit("movekit/catalog.json", signal)).text(),
+  );
+  signal.throwIfAborted();
+  cached = raw.map((x) => {
+    const legacy = bySlug[x.slug];
+    const equipmentDetails = x.equipment.map(label);
+    return {
+      id: "movekit-" + x.slug,
+      source: "MoveKit",
+      name: legacy?.name || x.name,
+      legacyIds: legacy?.ids ?? [],
+      englishName: x.name,
+      aliases: x.aliases ?? [],
+      equipment: equipmentDetails[0] ?? null,
+      equipmentDetails,
+      primaryMuscles: x.primaryMuscles.map(label),
+      secondaryMuscles: x.secondaryMuscles.map(label),
+      difficulty: x.difficulty,
+      patterns: x.movementPattern,
+      places: locations(equipmentDetails, x.slug),
+      instructions: frenchSteps(x.slug, x.movementPattern[0]),
+      images: ["movekit/" + x.slug + ".webp"],
+      videoUrl: "movekit/" + x.slug + ".mp4",
+    };
+  });
+  return cached;
 }
-
-export function findExerciseVideo(items: VideoExercise[], name: string) {
-  const key = normalizeName(name);
-  return items.find((item) =>
-    [item.name, item.englishName, item.originalName, item.animationName].some(
-      (label) => label && normalizeName(label) === key,
-    ),
+export function findExerciseVideo(
+  items: VideoExercise[],
+  name: string,
+  id?: string,
+) {
+  return (
+    (id && items.find((v) => v.id === id || v.legacyIds.includes(id))) ||
+    findCatalogExercise(items, name)
   );
 }

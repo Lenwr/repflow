@@ -156,7 +156,8 @@ export function Nutrition({
   const [goals, setGoals] = useState<NutritionGoals>(defaultNutritionGoals);
   const [nutritionProfile, setNutritionProfile] =
     useState<NutritionProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(user));
+  const [manual,setManual]=useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [recipeTab, setRecipeTab] = useState<"community" | "mine" | "favorites">("community");
@@ -348,6 +349,7 @@ export function Nutrition({
         fat: Number(portion.fat) || 0,
         fatUpperBound: !!portion.fatUpperBound,
       });
+      setManual(false);
       setAddOpen(false);
       setForm({
         name: "",
@@ -409,6 +411,7 @@ export function Nutrition({
   };
   const chooseFavorite = (food: FavoriteFood) => {
     setSelectedFood(null);
+    setManual(true);
     setForm({
       name: food.name,
       quantity: food.quantity,
@@ -609,17 +612,7 @@ export function Nutrition({
   return (
     <div className="page nutrition-page">
       <div className="nutrition-heading">
-        <div>
-          <span className="eyebrow">NUTRITION</span>
-          <h1>
-            {nutritionTab === "journal" ? "Journal alimentaire" : "Recettes"}
-          </h1>
-          <p>
-            {nutritionTab === "journal"
-              ? "Suivez simplement votre journée, sans jugement."
-              : "Trouvez un plat adapté à vos envies et à votre objectif."}
-          </p>
-        </div>
+        <h1>Nutrition</h1>
         <button className="secondary" onClick={() => setGoalsOpen(true)}>
           <Settings2 /> Objectifs
         </button>
@@ -659,9 +652,6 @@ export function Nutrition({
                       month: "long",
                     })}
               </b>
-              <small>
-                {new Date(`${date}T12:00:00`).toLocaleDateString("fr-FR")}
-              </small>
             </div>
             <button
               onClick={() => setDate(shiftDate(date, 1))}
@@ -700,71 +690,7 @@ export function Nutrition({
               <Macro label="Lipides" bounded={entries.some(item => item.fatUpperBound)} value={totals.fat} goal={goals.fat} />
             </div>
           </section>
-          <section className="nutrition-week-card">
-            <div>
-              <span className="eyebrow">7 DERNIERS JOURS</span>
-              <h2>Votre régularité</h2>
-            </div>
-            <div className="nutrition-week-chart">
-              {week.map((item) => (
-                <div key={item.day}>
-                  <span title={`${Math.round(item.calories)} kcal`}>
-                    <i
-                      style={{
-                        height: `${Math.min(100, (item.calories / Math.max(1, goals.calories)) * 100)}%`,
-                      }}
-                    />
-                  </span>
-                  <b>
-                    {new Date(`${item.day}T12:00:00`).toLocaleDateString(
-                      "fr-FR",
-                      { weekday: "narrow" },
-                    )}
-                  </b>
-                  <small>{Math.round(item.protein)}g</small>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="meal-suggestions">
-            <div className="meal-suggestions-head">
-              <div>
-                <span className="eyebrow">IDÉES ADAPTÉES</span>
-                <h2>Que pourriez-vous manger ?</h2>
-              </div>
-              <span>{Math.max(0, remaining)} kcal restantes</span>
-            </div>
-            {!nutritionProfile?.birthDate || !nutritionProfile?.weightKg ? (
-              <p className="meal-profile-hint">
-                Complétez votre profil physique dans Profil pour personnaliser
-                les calories et les propositions.
-              </p>
-            ) : (
-              <p className="meal-profile-hint">
-                Suggestions indicatives selon votre objectif et votre
-                alimentation. Vérifiez toujours vos allergies et les quantités.
-              </p>
-            )}
-            <div className="meal-suggestion-grid">
-              {suggestedMeals.map((idea) => (
-                <article key={idea.name}>
-                  <span>
-                    <ChefHat />
-                  </span>
-                  <div>
-                    <b>{idea.name}</b>
-                    <small>
-                      {idea.calories} kcal · {idea.protein} g protéines
-                    </small>
-                  </div>
-                  <button onClick={() => void addMealIdea(idea)}>
-                    <Plus />
-                    Ajouter
-                  </button>
-                </article>
-              ))}
-            </div>
-          </section>
+          {loading && <p role="status">Chargement du journal…</p>}
           <div className="nutrition-meals">
             {meals.map((section) => {
               const items = entries.filter((item) => item.meal === section.id);
@@ -789,9 +715,7 @@ export function Nutrition({
                       <Plus />
                     </button>
                   </header>
-                  {loading ? (
-                    <p className="nutrition-empty">Chargement…</p>
-                  ) : items.length ? (
+                  {!loading && items.length ? (
                     items.map((item) => (
                       <div className="nutrition-food" key={item.id}>
                         <span>
@@ -823,21 +747,72 @@ export function Nutrition({
                         </button>
                       </div>
                     ))
-                  ) : (
-                    <button
-                      className="nutrition-empty-add"
-                      onClick={() => {
-                        setMeal(section.id);
-                        setAddOpen(true);
-                      }}
-                    >
-                      <Apple /> Ajouter un aliment
-                    </button>
-                  )}
+                  ) : null}
                 </section>
               );
             })}
           </div>
+          <details className="more-panel"><summary>Idées de repas</summary>
+          <section className="meal-suggestions">
+            {!nutritionProfile?.birthDate || !nutritionProfile?.weightKg ? (
+              <p className="meal-profile-hint">
+                Complétez votre profil physique dans Profil pour personnaliser
+                les calories et les propositions.
+              </p>
+            ) : (
+              <p className="meal-profile-hint">
+                Suggestions indicatives selon votre objectif et votre
+                alimentation. Vérifiez toujours vos allergies et les quantités.
+              </p>
+            )}
+            <div className="meal-suggestion-grid">
+              {suggestedMeals.map((idea) => (
+                <article key={idea.name}>
+                  <span>
+                    <ChefHat />
+                  </span>
+                  <div>
+                    <b>{idea.name}</b>
+                    <small>
+                      {idea.calories} kcal · {idea.protein} g protéines
+                    </small>
+                  </div>
+                  <button onClick={() => void addMealIdea(idea)}>
+                    <Plus />
+                    Ajouter
+                  </button>
+                </article>
+              ))}
+            </div>
+          </section>
+          </details>
+          <details className="more-panel"><summary>Bilan des 7 derniers jours</summary>
+          <section className="nutrition-week-card">
+            <div>
+              <b>Calories par jour</b>
+            </div>
+            <div className="nutrition-week-chart">
+              {week.map((item) => (
+                <div key={item.day}>
+                  <span title={`${Math.round(item.calories)} kcal`}>
+                    <i
+                      style={{
+                        height: `${Math.min(100, (item.calories / Math.max(1, goals.calories)) * 100)}%`,
+                      }}
+                    />
+                  </span>
+                  <b>
+                    {new Date(`${item.day}T12:00:00`).toLocaleDateString(
+                      "fr-FR",
+                      { weekday: "narrow" },
+                    )}
+                  </b>
+                  <small>{Math.round(item.protein)}g</small>
+                </div>
+              ))}
+            </div>
+          </section>
+          </details>
         </>
       )}
       {nutritionTab === "recipes" && (
@@ -857,6 +832,7 @@ export function Nutrition({
         if (saving) return;
         if (!open) {
           scanRequest.current++;
+          setManual(false);
           setSelectedFood(null);
           setReadingProduct(false);
           setFoodSearching(false);
@@ -887,11 +863,12 @@ export function Nutrition({
           ) : (
           <Dialog.Content className="confirm-dialog nutrition-dialog">
             <div className="modal-head">
-              <Dialog.Title>Ajouter un aliment</Dialog.Title>
-              <Dialog.Close>
+              <Dialog.Title>{manual?"Saisie manuelle":meals.find(m=>m.id===meal)?.label}</Dialog.Title>
+              <Dialog.Close aria-label="Fermer">
                 <X />
               </Dialog.Close>
             </div>
+            {!manual && <>
             {favorites.length > 0 && (
               <section className="favorite-foods">
                 <small>MES FAVORIS</small>
@@ -924,7 +901,7 @@ export function Nutrition({
                     if (event.key === "Enter" && foodQuery.trim())
                       void lookupFood({ query: foodQuery });
                   }}
-                  placeholder="Rechercher dans Open Food Facts"
+                  aria-label="Rechercher un aliment" placeholder="Nom du produit"
                 />
                 <button
                   disabled={foodSearching || !foodQuery.trim()}
@@ -933,6 +910,8 @@ export function Nutrition({
                   {foodSearching ? "…" : "Chercher"}
                 </button>
               </div>
+              <button type="button" className="primary wide food-scan" onClick={openScanner}><Camera/> Scanner un produit</button>
+              <details className="food-code"><summary>Saisir un code-barres</summary>
               <div className="barcode-line">
                 <ScanBarcode />
                 <input
@@ -943,9 +922,6 @@ export function Nutrition({
                   }
                   placeholder="Code-barres"
                 />
-                <button onClick={openScanner} title="Scanner avec la caméra">
-                  <Camera />
-                </button>
                 <button
                   disabled={foodSearching || !barcode}
                   onClick={() => void lookupFood({ barcode })}
@@ -953,6 +929,7 @@ export function Nutrition({
                   Trouver
                 </button>
               </div>
+              </details>
               {foodMessage && <p>{foodMessage}</p>}
               {foodResults.length > 0 && (
                 <div className="food-results">
@@ -984,9 +961,9 @@ export function Nutrition({
                 Données alimentaires : Open Food Facts · ODbL
               </small>
             </section>
-            <div className="nutrition-manual-divider">
-              <span>Saisie et portion</span>
-            </div>
+            <button type="button" className="secondary wide" onClick={()=>setManual(true)}>Saisie manuelle</button>
+            </>}
+            {manual&&<>
             <label>
               Repas
               <select
@@ -1050,9 +1027,7 @@ export function Nutrition({
               ))}
             </div>
             <div className="modal-actions">
-              <Dialog.Close asChild>
-                <button className="secondary">Annuler</button>
-              </Dialog.Close>
+              <button className="secondary" onClick={()=>setManual(false)}>Retour</button>
               <button
                 className="primary"
                 disabled={saving || !form.name.trim()}
@@ -1061,6 +1036,7 @@ export function Nutrition({
                 Ajouter
               </button>
             </div>
+            </>}
           </Dialog.Content>
           )}
         </Dialog.Portal>

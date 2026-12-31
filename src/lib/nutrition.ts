@@ -25,7 +25,7 @@ export type NutritionProfile = {
   heightCm: number;
   weightKg: number;
   activityLevel: "sedentary" | "light" | "moderate" | "active" | "very_active";
-  goal: "loss" | "maintain" | "muscle_gain" | "gain";
+  goal: "loss" | "maintain" | "muscle_gain" | "gain" | "performance";
   diet: "omnivore" | "vegetarian" | "vegan" | "pescatarian";
   exclusions: string;
 };

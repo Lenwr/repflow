@@ -17,10 +17,8 @@ export const workout: Workout = {
       rest: 120,
       muscle: "Pectoraux",
       done: 0,
-      imageUrl:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Barbell_Bench_Press_-_Medium_Grip/0.jpg",
-      imageUrlEnd:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Barbell_Bench_Press_-_Medium_Grip/1.jpg",
+      imageUrl: "movekit/barbell-bench-press.webp",
+      videoId: "movekit-barbell-bench-press",
     },
     {
       id: "e2",
@@ -31,10 +29,8 @@ export const workout: Workout = {
       rest: 90,
       muscle: "Dos",
       done: 0,
-      imageUrl:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Seated_Cable_Rows/0.jpg",
-      imageUrlEnd:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Seated_Cable_Rows/1.jpg",
+      imageUrl: "movekit/machine-seated-cable-row.webp",
+      videoId: "movekit-machine-seated-cable-row",
     },
     {
       id: "e3",
@@ -45,10 +41,8 @@ export const workout: Workout = {
       rest: 90,
       muscle: "Épaules",
       done: 0,
-      imageUrl:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Dumbbell_Shoulder_Press/0.jpg",
-      imageUrlEnd:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Dumbbell_Shoulder_Press/1.jpg",
+      imageUrl: "movekit/dumbbell-seated-overhead-press.webp",
+      videoId: "movekit-dumbbell-seated-overhead-press",
     },
     {
       id: "e4",
@@ -59,10 +53,8 @@ export const workout: Workout = {
       rest: 60,
       muscle: "Biceps",
       done: 0,
-      imageUrl:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Incline_Dumbbell_Curl/0.jpg",
-      imageUrlEnd:
-        "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Incline_Dumbbell_Curl/1.jpg",
+      imageUrl: "movekit/dumbbell-incline-curl.webp",
+      videoId: "movekit-dumbbell-incline-curl",
     },
   ],
 };

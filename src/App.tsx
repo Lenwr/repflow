@@ -1,3 +1,9 @@
+import "./member-home.css";
+import { PersonalSetup } from "./PersonalSetup";
+import { levels, patterns } from "./lib/moveKitGuide";
+import {useId} from "react";
+import { createPortal } from "react-dom";
+import { ExerciseImage, ExerciseVideo } from "./ExerciseMedia";
 import { useAndroidBack } from "./lib/useAndroidBack";
 import { RpeTarget, RpeScale, RpeHistory } from "./Rpe";
 import { validRpe, exerciseRatings, type ExerciseRating } from "./lib/rpe";
@@ -14,9 +20,10 @@ import {
   confirmAction,
   reportError,
 } from "./lib/feedback";
-import { MuscleAtlas, type AtlasItem } from "./MuscleAtlas";
+
 import {
   onAuthStateChanged,
+  sendEmailVerification,
   updateEmail,
   updatePassword,
   updateProfile,
@@ -44,7 +51,6 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
-  ChefHat,
   Check,
   ChevronRight,
   CircleAlert,
@@ -61,7 +67,6 @@ import {
   Pencil,
   Plus,
   Search,
-  ScanBarcode,
   Share2,
   Settings,
   Sparkles,
@@ -82,8 +87,6 @@ import { plannedSet, setGroup, nextSeries } from "./types";
 import type { Effort, Exercise, Role, Workout } from "./types";
 import { parseWorkoutText } from "./lib/importProgram";
 import {
-  catalogImage,
-  catalogSource,
   findCatalogExercise,
   normalizeName,
   type CatalogExercise,
@@ -106,14 +109,9 @@ import {
   defaultNutritionProfile,
   loadNutritionDay,
   loadNutritionGoals,
-  loadNutritionProfile,
   saveNutritionGoals,
   type NutritionProfile,
 } from "./lib/nutrition";
-import {
-  loadMyChallengeParticipations,
-  loadWeeklyScores,
-} from "./lib/social";
 import {
   acceptCoachInvite,
   addClientNote,
@@ -132,7 +130,6 @@ import {
   loadCoachClients,
   loadProgramEditor,
   loadPrograms,
-  loadRecentLogs,
   replaceProgramExercises,
 } from "./lib/firebaseCoach";
 import {
@@ -180,7 +177,7 @@ function isBodyweightExercise(name: string) {
 }
 
 const frenchMuscles: Record<string, string> = {
-  "hip flexors":"fléchisseurs de hanche", obliques:"obliques", rhomboids:"rhomboïdes",
+  tibialis:"tibial antérieur", "hip flexors":"fléchisseurs de hanche", obliques:"obliques", rhomboids:"rhomboïdes",
   "ankle stabilizers":"stabilisateurs de la cheville", core:"sangle abdominale",
   "cardiovascular system":"système cardiovasculaire", "rear deltoids":"deltoïdes postérieurs",
   trapezius:"trapèzes", ankles:"chevilles", feet:"pieds", deltoids:"deltoïdes",
@@ -212,6 +209,11 @@ const frenchMuscles: Record<string, string> = {
   "full body": "corps entier",
 };
 const frenchEquipment: Record<string, string> = {
+  "battle ropes":"cordes ondulatoires", bicycle:"vélo", "wrist roller":"rouleau à poignets", sled:"traîneau",
+  pole:"poteau", backpack:"sac à dos", slider:"disques glissants", dowel:"bâton", "foam roller":"rouleau de massage",
+  "suspension straps":"sangles de suspension","pull-up bar":"barre de traction",
+  "dip bars":"barres parallèles",bench:"banc",wall:"mur",chair:"chaise",
+  "weight plate":"disque","squat rack":"rack à squat",towel:"serviette",
   "body weight":"poids du corps", "leverage machine":"machine à leviers", assisted:"assistance",
   "stability ball":"ballon de gym", band:"élastique", rope:"corde", "ez barbell":"barre EZ",
   "sled machine":"presse à chariot", "upper body ergometer":"ergomètre à bras",
@@ -233,15 +235,7 @@ const frenchEquipment: Record<string, string> = {
   "medicine ball": "médecine-ball",
   "e-z curl bar": "barre EZ",
 };
-const catalogEquipmentFilters = [
-  { id: "dumbbell", label: "Haltères", values: ["dumbbell"] },
-  { id: "kettlebells", label: "Kettlebell", values: ["kettlebells","kettlebell"] },
-  { id: "bands", label: "Élastiques", values: ["bands","band","resistance band"] },
-  { id: "barbell", label: "Barres", values: ["barbell", "e-z curl bar","ez barbell","olympic barbell","trap bar"] },
-  { id: "machine", label: "Machines et poulies", values: ["machine", "cable","leverage machine","smith machine","sled machine"] },
-  { id: "body", label: "Poids du corps", values: ["body only","body weight"] },
-] as const;
-type CatalogEquipmentFilter = (typeof catalogEquipmentFilters)[number]["id"];
+const gearLabel=(key:string)=>frenchEquipment[key]??key;
 function frenchLabel(
   value: string | null | undefined,
   map: Record<string, string>,
@@ -249,131 +243,6 @@ function frenchLabel(
 ) {
   return value ? (map[value.toLowerCase()] ?? value) : fallback;
 }
-type MuscleZone =
-  | "pectoraux"
-  | "épaules"
-  | "biceps"
-  | "triceps"
-  | "avant-bras"
-  | "abdominaux"
-  | "dorsaux"
-  | "trapèzes"
-  | "lombaires"
-  | "fessiers"
-  | "quadriceps"
-  | "ischio-jambiers"
-  | "adducteurs"
-  | "abducteurs"
-  | "mollets";
-
-const muscleZoneLabels: Record<MuscleZone, string> = {
-  pectoraux: "Pectoraux",
-  épaules: "Épaules",
-  biceps: "Biceps",
-  triceps: "Triceps",
-  "avant-bras": "Avant-bras",
-  abdominaux: "Abdominaux",
-  dorsaux: "Dorsaux",
-  trapèzes: "Trapèzes",
-  lombaires: "Lombaires",
-  fessiers: "Fessiers",
-  quadriceps: "Quadriceps",
-  "ischio-jambiers": "Ischio-jambiers",
-  adducteurs: "Adducteurs",
-  abducteurs: "Abducteurs",
-  mollets: "Mollets",
-};
-
-function normalizeMuscleText(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function inferExerciseMuscles(exercise: Exercise): {
-  primary: MuscleZone[];
-  secondary: MuscleZone[];
-} {
-  const text = normalizeMuscleText(`${exercise.name} ${exercise.muscle}`);
-  const has = (pattern: RegExp) => pattern.test(text);
-  if (has(/squat|presse a cuisse|leg press|leg extension|fente|lunge/))
-    return {
-      primary: ["quadriceps"],
-      secondary: ["fessiers", "adducteurs", "ischio-jambiers"],
-    };
-  if (has(/hip thrust|glute|fessier|abduction/))
-    return {
-      primary: ["fessiers"],
-      secondary: ["ischio-jambiers", "adducteurs"],
-    };
-  if (has(/leg curl|ischio|hamstring|souleve de terre|deadlift/))
-    return {
-      primary: ["ischio-jambiers", "fessiers"],
-      secondary: ["lombaires", "dorsaux"],
-    };
-  if (has(/mollet|calf/)) return { primary: ["mollets"], secondary: [] };
-  if (has(/adduct/))
-    return { primary: ["adducteurs"], secondary: ["fessiers"] };
-  if (
-    has(
-      /developpe couche|bench press|chest press|ecarte|fly|pompe|push-up|pector/,
-    )
-  )
-    return { primary: ["pectoraux"], secondary: ["triceps", "épaules"] };
-  if (
-    has(
-      /developpe militaire|shoulder press|overhead press|elevation laterale|lateral raise|epaule|deltoid/,
-    )
-  )
-    return { primary: ["épaules"], secondary: ["triceps", "trapèzes"] };
-  if (has(/traction|pull-up|chin-up|tirage|rowing|row|dorsal|lat pulldown/))
-    return {
-      primary: ["dorsaux"],
-      secondary: ["biceps", "trapèzes", "avant-bras"],
-    };
-  if (has(/shrug|trapez/))
-    return { primary: ["trapèzes"], secondary: ["épaules"] };
-  if (has(/curl|biceps/))
-    return { primary: ["biceps"], secondary: ["avant-bras"] };
-  if (has(/triceps|pushdown|extension.*bras|dips/))
-    return { primary: ["triceps"], secondary: ["pectoraux", "épaules"] };
-  if (has(/avant-bras|forearm|poignet|wrist/))
-    return { primary: ["avant-bras"], secondary: ["biceps"] };
-  if (has(/abdo|crunch|gainage|plank|sit-up|core/))
-    return { primary: ["abdominaux"], secondary: ["lombaires"] };
-  const direct = (Object.keys(muscleZoneLabels) as MuscleZone[]).find((zone) =>
-    text.includes(normalizeMuscleText(zone)),
-  );
-  return direct
-    ? { primary: [direct], secondary: [] }
-    : { primary: [], secondary: [] };
-}
-
-function WorkoutMuscleMap({
-  exercises,
-  selected,
-  onSelect,
-}: {
-  exercises: Exercise[];
-  selected: MuscleZone | null;
-  onSelect: (zone: MuscleZone | null) => void;
-}) {
-  const items: AtlasItem[] = [];
-  for (const zone of Object.keys(muscleZoneLabels) as MuscleZone[]) {
-    const matches = exercises
-      .map(inferExerciseMuscles)
-      .filter((m) => m.primary.includes(zone) || m.secondary.includes(zone));
-    if (matches.length)
-      items.push({
-        zone,
-        primary: matches.some((m) => m.primary.includes(zone)),
-        count: matches.length,
-      });
-  }
-  return <MuscleAtlas items={items} selected={selected} onSelect={onSelect} />;
-}
-
 type Screen =
   | "home"
   | "sessions"
@@ -392,6 +261,13 @@ type Screen =
   | "profile";
 
 function App() {
+  const [setupOpen,setSetupOpen]=useState(false);
+  const registering=useRef<Promise<void>|null>(null);
+  const beginRegistration=()=>{
+    let finish!:()=>void;
+    registering.current=new Promise<void>(resolve=>{finish=resolve});
+    return ()=>{registering.current=null;finish()};
+  };
   const [role, setRole] = useState<Role | null>(null);
   const [profilePhoto, setProfilePhoto] = useState("");
   const [session, setSession] = useState<AppSession | null>(null);
@@ -404,9 +280,6 @@ function App() {
   }, [authReady]);
   const [demoMode, setDemoMode] = useState(false);
   const [screen, setScreen] = useState<Screen>("home");
-  const [nutritionAction, setNutritionAction] = useState<
-    "scanner" | "recipes" | null
-  >(null);
   const inbox = useInbox();
   const [messageRecipient, setMessageRecipient] = useState("");
   useEffect(() => {
@@ -523,6 +396,7 @@ function App() {
               "Membre",
             email: session.user.email ?? null,
             role: nextRole,
+            setup_status: "new",
             created_at: serverTimestamp(),
           },
           { merge: true },
@@ -539,11 +413,15 @@ function App() {
     if (session)
       window.localStorage.setItem(savedRoleKey(session.user.uid), nextRole);
     setRole(nextRole);
+    if(session&&!demoMode)setSetupOpen(true);
     setScreen("home");
   };
 
   const signOut = async () => {
     await firebaseAuth.signOut();
+    setActiveRestoreReady(false);
+    setActive(false);
+    setWorkout(seedWorkout);
     setSession(null);
     setRole(null);
     setDemoMode(false);
@@ -552,6 +430,11 @@ function App() {
 
   useEffect(() => {
     const applySession = async (next: User | null) => {
+      if(next && registering.current){
+        await registering.current;
+        if(firebaseAuth.currentUser?.uid!==next.uid)return;
+      }
+      setSetupOpen(false);
       setProfilePhoto(next?.photoURL ?? "");
       setSession(next ? { user: next as AppSession["user"] } : null);
       if (!next) {
@@ -567,6 +450,7 @@ function App() {
         if (isAppRole(remoteRole)) {
           window.localStorage.setItem(savedRoleKey(next.uid), remoteRole);
           setRole(remoteRole);
+          setSetupOpen(["started","new"].includes(profile.data()?.setup_status));
         } else {
           const localRole = window.localStorage.getItem(savedRoleKey(next.uid));
           setRole(isAppRole(localRole) ? localRole : null);
@@ -644,7 +528,10 @@ function App() {
             day: "",
           });
       })
-      .catch(() => notify("Impossible de charger votre programme."))
+      .catch(() => {
+        setWorkout({id:"empty",title:"Séance indisponible",subtitle:"",duration:0,exercises:[],status:"planned",day:""});
+        notify("Impossible de charger votre programme.");
+      })
       .finally(() => setActiveRestoreReady(true));
   }, [session, role]);
 
@@ -825,7 +712,7 @@ function App() {
       </div>
     );
   if (!session && !demoMode)
-    return <AuthScreen onDemo={() => setDemoMode(true)} />;
+    return <AuthScreen beginRegistration={beginRegistration} onDemo={() => setDemoMode(true)} />;
 
   if (!role)
     return (
@@ -835,6 +722,9 @@ function App() {
         }}
       />
     );
+
+  if (setupOpen && session && !demoMode && (role==="coach" || role==="solo" || role==="client"))
+    return <PersonalSetup key={session.user.uid} uid={session.user.uid} coach={role==="coach"} onClose={()=>setSetupOpen(false)} />;
 
   const finish = async (durationSeconds = 0) => {
     if (session && !demoMode) {
@@ -916,17 +806,19 @@ function App() {
     void playTimerCue("countdown");
   };
   const goBack = () => {
-    if (screen === "workout") setScreen("sessions");
+    if(screen==="tools")setScreen(trail.current[trail.current.length-2]??"home");
+    else if (screen === "workout" || (role !== "coach" && ["guide","planning"].includes(screen))) setScreen("sessions");
     else if (screen === "client-detail") setScreen("clients");
     else if (screen === "program-detail") setScreen("programs");
     else setScreen("home");
   };
   const navigateMobile = (next: Screen) => {
+    if(next==="tools")setToolPreset(null);
     setScreen(next);
     setMobileMenuOpen(false);
   };
   return (
-    <div className="app-shell">
+    <div className={role==="coach"?"app-shell":"app-shell member-shell"}>
       <aside className="sidebar">
         <Brand />
         <nav>
@@ -987,70 +879,7 @@ function App() {
                 onClick={() => setScreen("profile")}
               />
             </>
-          ) : (
-            <>
-              <Nav
-                active={screen === "home"}
-                icon={<Home />}
-                label="Accueil"
-                onClick={() => setScreen("home")}
-              />
-              <Nav
-                active={screen === "sessions" || screen === "workout"}
-                icon={<Dumbbell />}
-                label="Séances"
-                onClick={() => setScreen("sessions")}
-              />
-              <Nav
-                active={screen === "planning"}
-                icon={<CalendarDays />}
-                label="Planning"
-                onClick={() => setScreen("planning")}
-              />
-              <Nav
-                active={screen === "messages"}
-                icon={<MessageCircle />}
-                label={`Messages${inbox.unread.length ? ` (${inbox.unread.length})` : ""}`}
-                onClick={() => setScreen("messages")}
-              />
-              <Nav
-                active={screen === "social"}
-                icon={<UsersRound />}
-                label="Communauté"
-                onClick={() => setScreen("social")}
-              />
-              <Nav
-                active={screen === "progress"}
-                icon={<BarChart3 />}
-                label="Progression"
-                onClick={() => setScreen("progress")}
-              />
-              <Nav
-                active={screen === "nutrition"}
-                icon={<Utensils />}
-                label="Nutrition"
-                onClick={() => setScreen("nutrition")}
-              />
-              <Nav
-                active={screen === "tools"}
-                icon={<TimerReset />}
-                label="Outils"
-                onClick={() => setScreen("tools")}
-              />
-              <Nav
-                active={screen === "guide"}
-                icon={<BookOpen />}
-                label="Guide"
-                onClick={() => setScreen("guide")}
-              />
-              <Nav
-                active={screen === "profile"}
-                icon={<UserRound />}
-                label="Profil"
-                onClick={() => setScreen("profile")}
-              />
-            </>
-          )}
+          ) : <MemberNav screen={screen} setScreen={navigateMobile} desktop />}
         </nav>
         <button
           className="sidebar-bottom"
@@ -1060,7 +889,7 @@ function App() {
           <span className="avatar">{avatar}</span>
           <div>
             <b>{displayName}</b>
-            <small>{role === "coach" ? "Coach" : "Membre"}</small>
+            <small>{role === "coach" ? "Coach" : "Mon profil"}</small>
           </div>
           <MoreHorizontal />
         </button>
@@ -1078,14 +907,18 @@ function App() {
           <Brand mobile />
           <div className="top-actions">
             {demoMode && <span className="demo-pill">Mode démonstration</span>}
+            {role!=="coach" && <>
+              <button className="member-shortcut" aria-label="Communauté" title="Communauté" onClick={()=>setScreen("social")}><UsersRound size={21}/></button>
+              <button className="member-shortcut" aria-label="Messages" title="Messages" onClick={()=>setScreen("messages")}><MessageCircle size={21}/></button>
+            </>}
             <MessageNotifications />
-            <button
+            {role==="coach" && <button
               className="avatar small"
               onClick={() => setScreen("profile")}
               title="Ouvrir le profil"
             >
               {avatar}
-            </button>
+            </button>}
           </div>
         </header>
         {mobileMenuOpen && (
@@ -1210,7 +1043,7 @@ function App() {
             </aside>
           </>
         )}
-        {screen !== "home" && (
+        {screen !== "home" && (role==="coach" || !["sessions","nutrition","progress","profile"].includes(screen)) && (
           <button className="page-back-button" onClick={goBack}>
             <ArrowLeft size={17} /> Retour
           </button>
@@ -1230,6 +1063,7 @@ function App() {
         ) : role === "coach" ? (
           screen === "profile" ? (
             <Profile
+            onSetup={()=>setSetupOpen(true)}
               onPhotoChange={setProfilePhoto}
               role={role}
               displayName={displayName}
@@ -1269,19 +1103,12 @@ function App() {
           )
         ) : screen === "home" ? (
           <MemberHome
-            role={role}
             displayName={displayName}
             workout={workout}
-            start={() => {
-              setScreen("workout");
-              beginWorkout();
-            }}
-            setScreen={setScreen}
-            onImport={() => setImportOpen(true)}
-            onNutritionAction={(action) => {
-              setNutritionAction(action);
-              setScreen("nutrition");
-            }}
+            active={active}
+            ready={demoMode || activeRestoreReady}
+            start={()=>{setScreen("workout");beginWorkout()}}
+            setScreen={navigateMobile}
             onRecommendedWorkout={(next) => {
               setWorkout(next);
               setScreen("workout");
@@ -1292,6 +1119,8 @@ function App() {
           />
         ) : screen === "sessions" ? (
           <SessionsPage
+            navigate={next=>{if(next==="tools")setToolPreset(null);setScreen(next)}}
+            client={role==="client"}
             onOpen={(next) => {
               const isCurrentWorkout = active && next.id === workout.id;
               if (!isCurrentWorkout) {
@@ -1355,14 +1184,12 @@ function App() {
             }}
           />
         ) : screen === "nutrition" ? (
-          <Nutrition
-            initialAction={nutritionAction}
-            onActionHandled={() => setNutritionAction(null)}
-          />
+          <Nutrition />
         ) : screen === "progress" ? (
           <Progress />
         ) : (
           <Profile
+            onSetup={()=>setSetupOpen(true)}
             onPhotoChange={setProfilePhoto}
             role={role}
             displayName={displayName}
@@ -1400,15 +1227,7 @@ function App() {
         />
       )}
       {session && role !== "coach" && <MemberVideoInvites />}
-      <MobileNav
-        role={role}
-        screen={screen}
-        setScreen={setScreen}
-        onNutritionAction={(action) => {
-          setNutritionAction(action);
-          setScreen("nutrition");
-        }}
-      />
+      <MobileNav role={role} screen={screen} setScreen={setScreen}/>
       {workoutStartCountdown !== null && (
         <div className="workout-countdown" role="status" aria-live="assertive">
           <span>PRÉPAREZ-VOUS</span>
@@ -1594,7 +1413,7 @@ function Nav({
   onClick: () => void;
 }) {
   return (
-    <button className={active ? "nav-active" : ""} onClick={onClick}>
+    <button aria-current={active?"page":undefined} className={active ? "nav-active" : ""} onClick={onClick}>
       {icon}
       <span>{label}</span>
     </button>
@@ -1619,7 +1438,48 @@ function PasswordField({ label, ...props }: React.InputHTMLAttributes<HTMLInputE
   );
 }
 
-function AuthScreen({ onDemo }: { onDemo: () => void }) {
+async function sendConfirmation(user: User) {
+  firebaseAuth.languageCode = "fr";
+  try {
+    await sendEmailVerification(user);
+    showToast("E-mail de confirmation envoyé. Ouvrez le lien reçu pour confirmer votre adresse.");
+  } catch (error) {
+    showToast((error as {code?: string})?.code === "auth/too-many-requests"
+      ? "Trop de demandes. Réessayez plus tard depuis votre profil."
+      : "Envoi impossible. Vous pouvez renvoyer le lien depuis votre profil.");
+  }
+}
+
+function EmailConfirmation({ user }: { user: User }) {
+  const [verified, setVerified] = useState(user.emailVerified);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    if (verified) return;
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void user.reload().then(() => setVerified(user.emailVerified)).catch(() => {});
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [user, verified]);
+  return verified ? <small role="status">Adresse e-mail confirmée</small> : (
+    <button className="secondary" type="button" disabled={sending} onClick={async () => {
+      setSending(true);
+      try {
+        await user.reload();
+        if (user.emailVerified) setVerified(true);
+        else await sendConfirmation(user);
+      } catch {
+        showToast("Impossible de vérifier l’adresse. Réessayez dans un instant.");
+      } finally {
+        setSending(false);
+      }
+    }}>{sending ? "Vérification…" : "Renvoyer le lien de confirmation"}</button>
+  );
+}
+
+function AuthScreen({ onDemo,beginRegistration }: { onDemo: () => void;beginRegistration:()=>()=>void }) {
   const [signup, setSignup] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -1631,6 +1491,7 @@ function AuthScreen({ onDemo }: { onDemo: () => void }) {
     e.preventDefault();
     setBusy(true);
     setMessage("");
+    const finishRegistration = signup ? beginRegistration() : undefined;
     try {
       const {
         createUserWithEmailAndPassword,
@@ -1641,9 +1502,11 @@ function AuthScreen({ onDemo }: { onDemo: () => void }) {
         ? await createUserWithEmailAndPassword(firebaseAuth, email, password)
         : await signInWithEmailAndPassword(firebaseAuth, email, password);
       if (signup) {
+        void sendConfirmation(credential.user);
         await updateProfile(credential.user, { displayName: name });
         await setDoc(doc(firestore, "profiles", credential.user.uid), {
           display_name: name,
+          setup_status: "new",
           role,
           email,
           created_at: serverTimestamp(),
@@ -1654,6 +1517,7 @@ function AuthScreen({ onDemo }: { onDemo: () => void }) {
         error instanceof Error ? error.message : "Authentification impossible.",
       );
     } finally {
+      finishRegistration?.();
       setBusy(false);
     }
   };
@@ -1731,6 +1595,7 @@ function AuthScreen({ onDemo }: { onDemo: () => void }) {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="6 caractères minimum"
             />
+          {signup && <small>Vous recevrez un lien par e-mail pour confirmer votre adresse.</small>}
           {message && <div className="auth-message">{message}</div>}
           <button disabled={busy} className="primary wide" type="submit">
             {busy
@@ -1957,35 +1822,17 @@ function buildWorkoutAdvice(
   };
 }
 
-function MemberHome({
-  role,
-  displayName,
-  workout,
-  start,
-  setScreen,
-  onImport,
-  onRecommendedWorkout,
-  onNutritionAction,
-}: {
-  role: Role;
-  displayName: string;
-  workout: Workout;
-  start: () => void;
-  setScreen: (s: Screen) => void;
-  onImport: () => void;
-  onRecommendedWorkout: (workout: Workout) => void;
-  onNutritionAction: (action: "scanner" | "recipes") => void;
+function MemberHome({displayName,workout,active,ready,start,setScreen,onRecommendedWorkout}: {
+  displayName:string;
+  workout:Workout;
+  active:boolean;
+  ready:boolean;
+  start:()=>void;
+  setScreen:(s:Screen)=>void;
+  onRecommendedWorkout:(workout:Workout)=>void;
 }) {
-  type HomeLog = {
-    completed_at: string | null;
-    duration_seconds: number;
-    workouts: { title: string } | null;
-    set_logs: { load: number | null; reps: number | null }[];
-  };
-  const [recentLogs, setRecentLogs] = useState<HomeLog[]>([]);
-  const [todayNutrition, setTodayNutrition] = useState({ consumed: 0, goal: 0, remaining: 0, objective: "Maintien" });
-  const [homeRank, setHomeRank] = useState({ points: 0, rank: 0, total: 0, level: "Bronze" });
-  const [homeChallenge, setHomeChallenge] = useState<{ title: string; progress: number; target: number } | null>(null);
+  const [week,setWeek]=useState<{count:number;target:number}|null>(null);
+  const [food,setFood]=useState<{consumed:number;goal:number}|null>(null);
   const [adviceOpen, setAdviceOpen] = useState(false);
   const [feeling, setFeeling] = useState<AdviceFeeling>("normal");
   const [availableMinutes, setAvailableMinutes] = useState(30);
@@ -1993,53 +1840,24 @@ function MemberHome({
   const [equipment, setEquipment] = useState<AdviceEquipment>("tout");
   const [painZone, setPainZone] = useState("");
   const [advice, setAdvice] = useState<WorkoutAdvice | null>(null);
-  useEffect(() => {
-    const uid = firebaseAuth.currentUser?.uid;
-    if (!uid) return;
-    loadRecentLogs(uid)
-      .then((data) => setRecentLogs(data as HomeLog[]))
-      .catch(() => setRecentLogs([]));
-  }, []);
-  useEffect(() => {
-    const uid = firebaseAuth.currentUser?.uid;
-    if (!uid) return;
-    const now = new Date();
-    const localKey = (date: Date) =>
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    const weekStart = new Date(now);
-    weekStart.setHours(0, 0, 0, 0);
-    weekStart.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    void Promise.all([
-      loadNutritionGoals(uid),
-      loadNutritionDay(uid, localKey(now)),
-      loadNutritionProfile(uid),
-      loadWeeklyScores(localKey(weekStart)),
-      loadMyChallengeParticipations(uid),
-    ])
-      .then(([goals, entries, profile, scores, participations]) => {
-        const consumed = Math.round(entries.reduce((sum, entry) => sum + entry.calories, 0));
-        setTodayNutrition({
-          consumed,
-          goal: goals.calories,
-          remaining: Math.round(goals.calories - consumed),
-          objective: profile.goal === "loss" ? "Perte de poids" : profile.goal === "gain" ? "Prise de masse" : profile.goal === "muscle_gain" ? "Prise de muscle" : "Maintien",
-        });
-        const rankIndex = scores.findIndex((score) => score.user_id === uid);
-        const mine = rankIndex >= 0 ? scores[rankIndex] : null;
-        setHomeRank({ points: mine?.points ?? 0, rank: rankIndex + 1, total: scores.length, level: mine?.level ?? "Bronze" });
-        const labels: Record<string, string> = {
-          "week-3": "3 séances cette semaine",
-          "month-12": "12 séances ce mois-ci",
-          "sets-100": "100 séries ce mois-ci",
-          "minutes-300": "300 minutes actives",
-        };
-        const priority = [...participations]
-          .filter((item) => item.progress < item.target)
-          .sort((a, b) => b.progress / Math.max(1, b.target) - a.progress / Math.max(1, a.target))[0];
-        setHomeChallenge(priority ? { title: labels[priority.challenge_id] ?? "Défi Repflow", progress: priority.progress, target: priority.target } : null);
-      })
-      .catch(() => undefined);
-  }, []);
+  useEffect(()=>{
+    const uid=firebaseAuth.currentUser?.uid;
+    if(!uid)return;
+    const now=new Date();
+    const monday=new Date(now);
+    monday.setHours(0,0,0,0);
+    monday.setDate(now.getDate()-(now.getDay()+6)%7);
+    const date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+    let current=true;
+    Promise.all([getDocs(query(collection(firestore,"workout_logs"),where("user_id","==",uid))), getDoc(doc(firestore,"profiles",uid))]).then(([logs,profile])=>{
+      const count=logs.docs.filter(log=>new Date(log.data().completed_at)>=monday).length;
+      if(current)setWeek({count,target:profile.data()?.training_preferences?.sessions??0});
+    }).catch(()=>{});
+    Promise.all([loadNutritionGoals(uid),loadNutritionDay(uid,date)]).then(([goals,entries])=>{
+      if(current)setFood({goal:goals.calories,consumed:Math.round(entries.reduce((sum,e)=>sum+e.calories,0))});
+    }).catch(()=>{});
+    return ()=>{current=false};
+  },[]);
   const today = new Intl.DateTimeFormat("fr-FR", {
     weekday: "long",
     day: "numeric",
@@ -2053,143 +1871,36 @@ function MemberHome({
         ? "Bon après-midi"
         : "Bonsoir";
   const hasWorkout = workout.id !== "empty" && workout.exercises.length > 0;
-  const weekStart = new Date();
-  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-  weekStart.setHours(0, 0, 0, 0);
-  const weeklyLogs = recentLogs.filter(
-    (log) => log.completed_at && new Date(log.completed_at) >= weekStart,
-  );
-  const activeDays = new Set(
-    weeklyLogs.map((log) => new Date(log.completed_at!).getDay()),
-  );
-  const latest = recentLogs[0];
-  const latestBest = Math.max(
-    0,
-    ...(latest?.set_logs ?? []).map((set) => set.load ?? 0),
-  );
-  const nutritionAdvice =
-    todayNutrition.goal === 0
-      ? "Complétez votre profil nutritionnel pour recevoir un conseil adapté."
-      : todayNutrition.remaining <= 0
-        ? "Votre objectif calorique du jour est atteint. Privilégiez maintenant l’hydratation et l’écoute de votre faim."
-        : todayNutrition.objective === "Prise de masse"
-          ? `Il vous reste ${todayNutrition.remaining} kcal : prévoyez un repas avec protéines et glucides.`
-          : todayNutrition.objective === "Perte de poids"
-            ? `Il vous reste ${todayNutrition.remaining} kcal : privilégiez protéines, légumes et aliments rassasiants.`
-            : `Il vous reste ${todayNutrition.remaining} kcal pour équilibrer votre journée.`;
   return (
-    <div className="page">
-      <section className="home-assistant">
-        <div className="home-assistant-heading">
-          <span className="eyebrow">{today.toUpperCase()}</span>
-          <h1>
-            {greeting} {displayName.split(" ")[0]} <span>👋</span>
-          </h1>
-          <p>Qu’est-ce qu’on fait aujourd’hui ?</p>
+    <div className="page member-today">
+      <header>
+        <span className="eyebrow">{today}</span>
+        <div className="today-title">
+          <h1>{greeting} {displayName.trim().split(" ")[0]}</h1>
+          <button onClick={()=>setScreen("tools")}><TimerReset size={18}/>Outils</button>
         </div>
-        <div className="home-quick-actions">
-          <button
-            className="home-action primary-action"
-            disabled={!hasWorkout}
-            onClick={start}
-          >
-            <span>
-              <Play fill="currentColor" />
-            </span>
-            <div>
-              <b>{hasWorkout ? "Faire ma séance" : "Aucune séance prévue"}</b>
-              <small>
-                {hasWorkout
-                  ? `${workout.title} · ${workout.duration} min`
-                  : "Ajoutez ou importez une séance"}
-              </small>
-            </div>
-            <ChevronRight />
-          </button>
-          <button className="home-action" onClick={() => setScreen("sessions")}>
-            <span>
-              <Dumbbell />
-            </span>
-            <div>
-              <b>M’entraîner librement</b>
-              <small>Choisir une séance</small>
-            </div>
-            <ChevronRight />
-          </button>
-          <button className="home-action" onClick={() => setScreen("tools")}>
-            <span>
-              <TimerReset />
-            </span>
-            <div>
-              <b>Lancer un chrono</b>
-              <small>EMOM, AMRAP, intervalles</small>
-            </div>
-            <ChevronRight />
-          </button>
-          <button
-            className="home-action"
-            onClick={() => {
-              setAdvice(null);
-              setAdviceOpen(true);
-            }}
-          >
-            <span>
-              <Sparkles />
-            </span>
-            <div>
-              <b>Je ne sais pas</b>
-              <small>Obtenir un conseil personnalisé</small>
-            </div>
-            <ChevronRight />
-          </button>
-        </div>
-        <div className="home-assistant-foot">
-          <div className="streak">
-            <Flame />
-            <div>
-              <b>
-                {weeklyLogs.length} séance{weeklyLogs.length > 1 ? "s" : ""}
-              </b>
-              <small>cette semaine</small>
-            </div>
-          </div>
-          {role === "solo" && (
-            <button className="secondary" onClick={onImport}>
-              <Sparkles />
-              Importer une séance
-            </button>
-          )}
-        </div>
+      </header>
+      <section className="today-workout">
+        <span>{active?"En cours":hasWorkout&&ready?"Prochaine séance":"Entraînement"}</span>
+        <h2>{!ready?"Chargement…":hasWorkout?workout.title:"Aucune séance prévue"}</h2>
+        {ready&&hasWorkout&&<p>{workout.duration>0&&<><Clock3 size={16}/> {workout.duration} min · </>}{workout.exercises.length} exercice{workout.exercises.length>1?"s":""}</p>}
+        <button disabled={!ready} onClick={hasWorkout?start:()=>setScreen("sessions")}>
+          {hasWorkout?<Play size={18} fill="currentColor"/>:<Plus size={18}/>}
+          {active?"Reprendre ma séance":hasWorkout?"Commencer ma séance":"Choisir une séance"}
+        </button>
+        {ready&&hasWorkout&&!active&&<button className="today-detail" onClick={()=>setScreen("workout")}>Voir les exercices <ChevronRight size={16}/></button>}
       </section>
-      <section className="today-dashboard">
-        <div className="today-dashboard-head">
-          <div><span className="eyebrow">AUJOURD’HUI</span><h2>Votre journée en un coup d’œil</h2></div>
-          <small>Données mises à jour depuis vos activités</small>
-        </div>
-        <div className="today-kpi-grid">
-          <button className="today-kpi nutrition" onClick={() => setScreen("nutrition")}>
-            <span><Utensils /></span>
-            <div><small>NUTRITION · {todayNutrition.objective.toUpperCase()}</small><b>{todayNutrition.remaining >= 0 ? `${todayNutrition.remaining} kcal restantes` : `${Math.abs(todayNutrition.remaining)} kcal dépassées`}</b><em>{todayNutrition.consumed} / {todayNutrition.goal || "—"} kcal</em></div>
-            <ChevronRight />
-          </button>
-          <button className="today-kpi ranking" onClick={() => setScreen("social")}>
-            <span><BarChart3 /></span>
-            <div><small>CLASSEMENT HEBDOMADAIRE</small><b>{homeRank.rank ? `${homeRank.rank}e sur ${homeRank.total}` : "Pas encore classé"}</b><em>{homeRank.points} points · {homeRank.level}</em></div>
-            <ChevronRight />
-          </button>
-          <button className="today-kpi challenge" onClick={() => setScreen("social")}>
-            <span><Flame /></span>
-            <div><small>DÉFI PRIORITAIRE</small><b>{homeChallenge?.title ?? "Choisir un défi"}</b><em>{homeChallenge ? `${homeChallenge.progress} / ${homeChallenge.target}` : "Rejoignez un objectif collectif"}</em></div>
-            <ChevronRight />
-          </button>
-        </div>
-        <div className="today-recommendation">
-          <span><Sparkles /></span>
-          <div><small>RECOMMANDATION REPFLOW</small><b>{nutritionAdvice}</b></div>
-          <button onClick={() => onNutritionAction("scanner")}><ScanBarcode /> Scanner</button>
-          <button onClick={() => onNutritionAction("recipes")}><ChefHat /> Recettes</button>
-        </div>
-      </section>
+      <div className="today-summary">
+        <button onClick={()=>setScreen("progress")}>
+          <SummaryRing value={week?.count} target={week?.target}><Dumbbell size={19}/></SummaryRing>
+          <span>Cette semaine<b>{week?week.count+(week.target?" / "+week.target:"")+" séance"+((week.target||week.count)>1?"s":""):"Ma progression"}</b></span><ChevronRight size={18}/>
+        </button>
+        <button onClick={()=>setScreen("nutrition")}>
+          <SummaryRing value={food?.consumed} target={food?.goal}><Utensils size={18}/></SummaryRing>
+          <span>Nutrition du jour<b>{food?food.consumed+" / "+food.goal+" kcal":"Journal alimentaire"}</b></span><ChevronRight size={18}/>
+        </button>
+      </div>
+      {!active&&<button className="today-help" onClick={()=>{setAdvice(null);setAdviceOpen(true)}}><Sparkles size={16}/> Aide au choix de la séance</button>}
       <Dialog.Root open={adviceOpen} onOpenChange={setAdviceOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="modal-backdrop" />
@@ -2397,120 +2108,13 @@ function MemberHome({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      <section className="next-card">
-        <div className="next-copy">
-          <div className="card-label">
-            <span>PROCHAINE SÉANCE</span>
-            <i>Aujourd’hui</i>
-          </div>
-          <h2>{workout.title}</h2>
-          <p>
-            {workout.subtitle} · {workout.exercises.length} exercices
-          </p>
-          <div className="meta">
-            <span>
-              <Clock3 />
-              {workout.duration} min
-            </span>
-            <span>
-              <Activity />
-              {workout.exercises.reduce(
-                (sum, exercise) => sum + exercise.sets,
-                0,
-              )}{" "}
-              séries
-            </span>
-          </div>
-          <button className="primary" onClick={start}>
-            <Play fill="currentColor" />
-            Commencer la séance
-          </button>
-          <button className="text-button" onClick={() => setScreen("workout")}>
-            Voir le détail
-          </button>
-        </div>
-        <div className="next-art">
-          <div className="plate plate-one" />
-          <div className="plate plate-two" />
-          <Dumbbell />
-        </div>
-      </section>
-      <div className="two-col">
-        <section>
-          <div className="section-title">
-            <div>
-              <span className="eyebrow">CETTE SEMAINE</span>
-              <h2>Votre rythme</h2>
-            </div>
-            <button
-              className="text-button"
-              onClick={() => setScreen("progress")}
-            >
-              Voir tout
-            </button>
-          </div>
-          <div className="weekly">
-            <div className="ring">
-              <span>{weeklyLogs.length}</span>
-            </div>
-            <div>
-              <b>
-                {weeklyLogs.length
-                  ? "Activité enregistrée"
-                  : "Aucune séance cette semaine"}
-              </b>
-              <p>
-                Ces données proviennent de vos séances réellement terminées.
-              </p>
-              <div className="days">
-                {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
-                  <span
-                    className={
-                      activeDays.has(i === 6 ? 0 : i + 1)
-                        ? "done"
-                        : new Date().getDay() === (i === 6 ? 0 : i + 1)
-                          ? "today"
-                          : ""
-                    }
-                    key={i}
-                  >
-                    {activeDays.has(i === 6 ? 0 : i + 1) ? <Check /> : d}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-        <section>
-          <div className="section-title">
-            <div>
-              <span className="eyebrow">DERNIÈRE ACTIVITÉ</span>
-              <h2>Progression</h2>
-            </div>
-          </div>
-          <div className="progress-card">
-            <div className="mini-icon">
-              <BarChart3 />
-            </div>
-            <div>
-              <small>{latest?.workouts?.title ?? "Aucune activité"}</small>
-              <b>
-                {latest
-                  ? `${latest.set_logs?.length ?? 0} séries enregistrées`
-                  : "Terminez une séance"}
-              </b>
-              <span>
-                {latestBest
-                  ? `Charge maximale : ${latestBest} kg`
-                  : "Vos résultats apparaîtront ici"}
-              </span>
-            </div>
-            <Sparkles />
-          </div>
-        </section>
-      </div>
     </div>
   );
+}
+
+function SummaryRing({value=0,target=0,children}:{value?:number;target?:number;children:React.ReactNode}){
+ const angle=target?Math.min(360,360*value/target):0;
+ return <i aria-hidden className="today-ring" style={{background:"conic-gradient(var(--green) "+angle+"deg,#e1eae5 0)"}}>{children}</i>;
 }
 
 function ImportWorkout({
@@ -2654,10 +2258,11 @@ function ImportWorkout({
     });
   };
   useEffect(() => {
-    fetch("/data/exercises.json")
-      .then((r) => r.json())
+    const controller = new AbortController();
+    loadVideoCatalog(controller.signal)
       .then(setCatalog)
       .catch(() => setCatalog([]));
+    return () => controller.abort();
   }, []);
   const readFile = async (file?: File) => {
     if (!file) return;
@@ -2753,9 +2358,9 @@ function ImportWorkout({
           blockRest: item.blockRest ?? undefined,
           blockRounds: item.blockRounds ?? undefined,
           imageUrl: catalogMatch?.images?.[0]
-            ? catalogImage(catalogMatch.images[0])
+            ? catalogMatch.images[0]
             : undefined,
-          sourceUrl: catalogMatch ? catalogSource(catalogMatch.id) : undefined,
+          videoId: catalogMatch?.id,
         });
       });
       const workout = doc(collection(firestore, "workouts"));
@@ -2927,7 +2532,7 @@ function ImportWorkout({
                     ⋮⋮
                   </span>
                   {match?.images?.[0] ? (
-                    <img src={catalogImage(match.images[0])} alt="" />
+                    <ExerciseImage src={match.images[0]} alt="" />
                   ) : (
                     <span>
                       <Check />
@@ -3342,34 +2947,36 @@ const seriesLabels = {
   drop: "Dégressive",
 };
 function ExerciseCard({ item }: { item: VideoExercise }) {
-  const [failed, setFailed] = useState("");
-  const muscles = (list: string[]) =>
-    list.map(m => frenchLabel(m, frenchMuscles, m)).join(", ");
-  return (
-    <div className="movement-card">
-      <dl>
-        <div><dt>Matériel</dt><dd>{frenchLabel(item.equipment, frenchEquipment, "Sans matériel")}</dd></div>
-        <div><dt>Muscles principaux</dt><dd>{muscles(item.primaryMuscles)}</dd></div>
-        {!!item.secondaryMuscles.length && <div><dt>Muscles secondaires</dt><dd>{muscles(item.secondaryMuscles)}</dd></div>}
-      </dl>
-      {item.gifUrl && (
-        <figure>
-          {failed === item.gifUrl ? (
-            <p role="status">Animation indisponible. <button type="button" onClick={() => setFailed("")}>Réessayer</button></p>
-          ) : (
-            <img key={item.id} src={item.gifUrl} referrerPolicy="no-referrer"
-              alt={item.name + " — muscles sollicités en rouge"}
-              onError={() => setFailed(item.gifUrl!)} />
-          )}
-          <figcaption>Animation ExerciseDB · <a href="https://github.com/Alejor-Dev/ejercicios-dataset" target="_blank" rel="noreferrer">Alejor-Dev</a></figcaption>
-        </figure>
-      )}
-      <section>
-        <h3>Exécution du mouvement</h3>
-        <ol>{item.instructions.map(step => <li key={step}>{step}</li>)}</ol>
-      </section>
+  const [tab,setTab]=useState(0);
+  const id=useId();
+  const tabs=["Démo","Mouvement","Muscles"];
+  const muscles=(list:string[])=>list.map(m=>frenchLabel(m,frenchMuscles,m)).join(", ");
+  return <div className="movement-card mk-card">
+    <div role="tablist" aria-label="Fiche exercice">
+      {tabs.map((title,i)=><button type="button" key={title} role="tab" id={id+"tab"+i}
+        aria-controls={id+"panel"+i} aria-selected={tab===i} tabIndex={i===tab?0:-1}
+        onClick={()=>setTab(i)} onKeyDown={e=>{
+          const next=({ArrowLeft:(i+2)%3,ArrowRight:(i+1)%3,Home:0,End:2} as Record<string,number>)[e.key];
+          if(next===undefined)return;
+          e.preventDefault();setTab(next);document.getElementById(id+"tab"+next)?.focus();
+        }}>{title}</button>)}
     </div>
-  );
+    {tabs.map((title,i)=><div key={title} role="tabpanel" hidden={tab!==i} id={id+"panel"+i} aria-labelledby={id+"tab"+i} tabIndex={0}>
+      {tab===i && (i===0?<ExerciseVideo key={item.id} path={item.videoUrl} name={item.name}/>:
+        i===2?<div className="mk-muscles">
+          <ExerciseImage src={item.images[0]} alt={"Muscles sollicités · "+item.name}/>
+          <dl>
+            <div><dt>Principaux</dt><dd>{muscles(item.primaryMuscles)}</dd></div>
+            {!!item.secondaryMuscles.length && <div><dt>Secondaires</dt><dd>{muscles(item.secondaryMuscles)}</dd></div>}
+          </dl>
+        </div>:
+        <><h3>Exécution du mouvement</h3><ol>{item.instructions.map((step,n)=><li key={n}>{step}</li>)}</ol></>)}
+    </div>)}
+    <dl>
+      <div><dt>Niveau</dt><dd>{levels[item.difficulty??""]}</dd></div>
+      <div><dt>Matériel</dt><dd>{item.equipmentDetails?.map(gearLabel).join(", ")}</dd></div>
+    </dl>
+  </div>;
 }
 
 function blocks(items: Exercise[]) {
@@ -3462,7 +3069,7 @@ function GroupCard({
         </button>
       </div>
       {members.map((e, i) => {
-        const clip = catalog.find((c) => c.id === e.videoId);
+        const clip = findExerciseVideo(catalog, e.name, e.videoId);
         return (
           <div key={e.id} className="rf-member">
             <strong>
@@ -3658,32 +3265,35 @@ function SetCard({
         >
           ⠿
         </span>
-        {e.imageUrl && <img src={e.imageUrl} alt="" />}
-        <input
+        {e.imageUrl && <ExerciseImage src={e.imageUrl} alt="" />}
+        {e.videoId ? <strong className="set-title">{e.name}</strong> : <input
           aria-label="Nom de l’exercice"
           placeholder="Nom de l’exercice"
           value={e.name}
-          readOnly={!!e.videoId}
           onChange={(ev) => change({ name: ev.target.value })}
-        />
-        <button aria-label="Monter" disabled={!index} onClick={() => move(-1)}>
+        />}
+        {(!last || index>0)&&<><button aria-label="Monter" disabled={!index} onClick={() => move(-1)}>
           ↑
         </button>
         <button aria-label="Descendre" disabled={last} onClick={() => move(1)}>
           ↓
         </button>
+        </>}
         <button aria-label="Supprimer l’exercice" onClick={remove}>
           <Trash2 size={16} />
         </button>
       </div>
-      <RpeTarget exercise={e} onChange={targetRpe=>change({targetRpe})}/>
-      <div className="rf-meta">
+      <details className="set-options" open={e.targetRpe||e.notes?true:undefined}>
+        <summary>Consigne et effort cible</summary>
+        <RpeTarget exercise={e} onChange={targetRpe=>change({targetRpe})}/>
         <input
           aria-label="Note"
           placeholder="Ajouter une consigne…"
           value={e.notes ?? ""}
           onChange={(ev) => change({ notes: ev.target.value })}
         />
+      </details>
+      <div className="rf-meta">
         <label>
           Repos{" "}
           <input
@@ -3803,7 +3413,6 @@ function SessionComposer({
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(25);
   const [open, setOpen] = useState(false);
-  const [zone, setZone] = useState<MuscleZone | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     loadVideoCatalog(controller.signal)
@@ -3817,20 +3426,18 @@ function SessionComposer({
     return () => controller.abort();
   }, []);
   const muscleLabel = (v: string) => frenchLabel(v, frenchMuscles, v);
-  const gear = (item: CatalogExercise) =>
-    frenchLabel(item.equipment, frenchEquipment, "Matériel libre");
+  const gear = (item: CatalogExercise) => item.equipmentDetails?.map(gearLabel).join(", ") || "Matériel libre";
   const results = useMemo(
     () =>
       catalog.filter(
         (item) =>
           (!muscle || item.primaryMuscles.map(muscleLabel).includes(muscle)) &&
-          (!equipment || gear(item) === equipment) &&
+          (!equipment || item.equipmentDetails?.map(gearLabel).includes(equipment)) &&
           normalizeName(
             [
               item.name,
               item.englishName,
-              item.originalName,
-              item.animationName,
+              ...(item.aliases ?? []),
               gear(item),
               ...item.primaryMuscles.map(muscleLabel),
             ].join(" "),
@@ -3853,7 +3460,7 @@ function SessionComposer({
         done: 0,
         muscle:
           item?.primaryMuscles.map(muscleLabel).join(", ") || "Non renseigné",
-        ...(item?.images[0] ? { imageUrl: catalogImage(item.images[0]) } : {}),
+        ...(item?.images[0] ? { imageUrl: item.images[0] } : {}),
         ...(item?.instructions.length
           ? { instructions: item.instructions }
           : {}),
@@ -3869,15 +3476,7 @@ function SessionComposer({
   return (
     <div className="rf-grid">
       <div className="rf-main">
-        <div className="rf-bar">
-          <strong>Exercices · {exercises.length}</strong>
-          <small>1 série par défaut</small>
-        </div>
-        {!exercises.length && (
-          <p className="rf-empty">
-            Ajoutez un exercice avec sa démo depuis la bibliothèque.
-          </p>
-        )}
+        {!exercises.length&&<div className="composer-start"><Dumbbell size={36}/><b>Votre première série</b><span>Choisissez un exercice pour régler les répétitions, la charge et le repos.</span></div>}
         {blocks(exercises).map(({ members, index }) => {
           const e = members[0];
           if (members.length > 1)
@@ -3902,11 +3501,7 @@ function SessionComposer({
                 }
               />
             );
-          const clip = e.videoId
-            ? catalog.find(
-                (v) => v.id === e.videoId || v.sourceId === e.videoId,
-              )
-            : findExerciseVideo(catalog, e.name);
+          const clip = findExerciseVideo(catalog, e.name, e.videoId);
           return (
             <div
               id={"rf-" + e.id}
@@ -3921,7 +3516,7 @@ function SessionComposer({
             >
               {clip && (
                 <button className="rf-watch" onClick={() => setDemo(clip)}>
-                  <Video size={16} /> Démo · {clip.name}
+                  <Video size={16} /> Voir la démo
                 </button>
               )}
               <SetCard
@@ -3970,28 +3565,9 @@ function SessionComposer({
         })}
       </div>
       <aside className={open ? "rf-side expanded" : "rf-side"}>
-        <div className="rf-summary">
-          <strong>{exercises.reduce((n, e) => n + e.sets, 0)} séries</strong>
-          <small>
-            {[
-              ...new Set(
-                exercises
-                  .map((e) => e.muscle)
-                  .filter((m) => m && m !== "Non renseigné"),
-              ),
-            ].join(" · ") || "Muscles ciblés"}
-          </small>
-          {!!exercises.length && (
-            <details>
-              <summary>Carte musculaire</summary>
-              <WorkoutMuscleMap
-                exercises={exercises}
-                selected={zone}
-                onSelect={setZone}
-              />
-            </details>
-          )}
-        </div>
+        {!!exercises.length&&<div className="rf-summary">
+          <strong>{exercises.length} exercice{exercises.length>1?"s":""} · {exercises.reduce((n,e)=>n+e.sets,0)} série{exercises.reduce((n,e)=>n+e.sets,0)>1?"s":""}</strong>
+        </div>}
         <button
           className="rf-mobile"
           aria-expanded={open}
@@ -4000,7 +3576,7 @@ function SessionComposer({
           {open ? "Retour à la séance" : "＋ Ajouter un exercice"}
         </button>
         <div className="rf-library">
-          <strong>Bibliothèque</strong>
+
           <input
             type="search"
             aria-label="Rechercher un exercice"
@@ -4008,7 +3584,7 @@ function SessionComposer({
             value={search}
             onChange={(ev) => setSearch(ev.target.value)}
           />
-          <div className="rf-filters">
+          <details className="set-options"><summary>Filtres{muscle||equipment?" · "+[muscle,equipment].filter(Boolean).join(" · "):""}</summary><div className="rf-filters">
             <select
               aria-label="Muscle"
               value={muscle}
@@ -4031,11 +3607,11 @@ function SessionComposer({
               onChange={(ev) => setEquipment(ev.target.value)}
             >
               <option value="">Tout matériel</option>
-              {[...new Set(catalog.map(gear))].sort().map((v) => (
+              {[...new Set(catalog.flatMap(item=>item.equipmentDetails?.map(gearLabel)??[]))].sort().map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </select>
-          </div>
+          </div></details>
           <div className="rf-results">
             {results.slice(0, limit).map((i) => (
               <div className="rf-choice" key={i.id}>
@@ -4044,9 +3620,9 @@ function SessionComposer({
                   aria-label={"Démo de " + i.name}
                 >
                   {i.images[0] ? (
-                    <img
+                    <ExerciseImage
                       loading="lazy"
-                      src={catalogImage(i.images[0])}
+                      src={i.images[0]}
                       alt=""
                     />
                   ) : (
@@ -4104,6 +3680,7 @@ function SessionComposer({
   );
 }
 function SessionsPage({
+  navigate, client,
   onOpen,
   onImport,
   notify,
@@ -4112,6 +3689,7 @@ function SessionsPage({
   onOpen: (workout: Workout) => void;
   onImport: () => void;
   notify: (message: string) => void;
+  navigate:(screen:Screen)=>void;client:boolean;
   activeWorkoutId: string | null;
 }) {
   const [items, setItems] = useState<WorkoutListItem[]>([]);
@@ -4127,7 +3705,7 @@ function SessionsPage({
   const [sharingId, setSharingId] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [sessionFilter, setSessionFilter] = useState<"coach" | "mine" | "all">(
-    "mine",
+    client?"all":"mine",
   );
   const ownId = firebaseAuth.currentUser?.uid;
   const filteredItems = items.filter(
@@ -4258,12 +3836,13 @@ function SessionsPage({
 
   return (
     <div className="page">
+      <nav className="training-links" aria-label="Entraînement">
+        <button onClick={()=>navigate("planning")}><CalendarDays/>Planning</button>
+        <button onClick={()=>navigate("guide")}><BookOpen/>Exercices</button>
+        <button onClick={()=>navigate("tools")}><TimerReset/>Chronos</button>
+      </nav>
       <div className="page-actions">
-        <PageTitle
-          eyebrow="MES ENTRAÎNEMENTS"
-          title="Mes séances"
-          text="Choisissez une séance à commencer ou supprimez un ancien import."
-        />
+        <h1>Mes séances</h1>
         <div className="session-create-actions">
           <button className="secondary" onClick={onImport}>
             <Upload /> Importer
@@ -4294,7 +3873,7 @@ function SessionsPage({
           </button>
         </div>
       </div>
-      <div
+      {(client || items.some(i=>i.ownerId!==ownId)) && <div
         className="session-source-tabs"
         role="tablist"
         aria-label="Origine des séances"
@@ -4319,7 +3898,7 @@ function SessionsPage({
         >
           Toutes
         </button>
-      </div>
+      </div>}
       {loading ? (
         <div
           className="session-list loading-list"
@@ -4339,15 +3918,9 @@ function SessionsPage({
       ) : filteredItems.length === 0 ? (
         <div className="data-empty">
           <Dumbbell />
-          <h3>Aucune séance enregistrée</h3>
-          <p>
-            {sessionFilter === "coach"
-              ? "Votre coach ne vous a encore attribué aucune séance."
-              : "Aucune séance dans cette catégorie."}
-          </p>
-          <button className="primary" onClick={onImport}>
-            Importer une séance
-          </button>
+          <h3>{sessionFilter === "coach"
+            ? "Aucune séance envoyée par votre coach"
+            : "Vos séances apparaîtront ici"}</h3>
         </div>
       ) : (
         <div className="session-list">
@@ -4498,10 +4071,10 @@ function SessionsPage({
           <Dialog.Overlay className="modal-backdrop" />
           <Dialog.Content className="rf-composer" aria-describedby={undefined}>
             <header><Dialog.Title>{editing?.workout.id==="new"?"Créer une séance":"Modifier la séance"}</Dialog.Title>
-            <input aria-label="Nom de la séance" placeholder="Nom de la séance" value={editTitle} onChange={ev=>setEditTitle(ev.target.value)} enterKeyHint="done" onKeyDown={ev => { if (ev.key === "Enter") ev.currentTarget.blur(); }} autoFocus/></header>
+            <input aria-label="Nom de la séance" placeholder="Nom de la séance, ex. Haut du corps" value={editTitle} onChange={ev=>setEditTitle(ev.target.value)} enterKeyHint="done" onKeyDown={ev => { if (ev.key === "Enter") ev.currentTarget.blur(); }} autoFocus/></header>
             <SessionComposer exercises={editExercises} setExercises={setEditExercises} move={moveEditExercise} notify={notify}/>
             <div className="modal-actions">
-              <small role="alert" style={{marginRight:"auto", overflowWrap:"anywhere"}}>{saveError || editIssue}</small>
+              <small role="alert" style={{marginRight:"auto", overflowWrap:"anywhere"}}>{saveError || (editExercises.length>0 ? editIssue : "")}</small>
               <Dialog.Close asChild>
                 <button className="secondary" disabled={savingEdit}>Annuler</button>
               </Dialog.Close>
@@ -4583,8 +4156,8 @@ const calisthenicsSkills = [
 function matchesGuideDiscipline(item: CatalogExercise, discipline: GuideDiscipline | null) {
   if (!discipline) return true;
   const text = normalizeName(`${item.name} ${item.englishName ?? ""} ${item.equipment ?? ""} ${(item.equipmentDetails ?? []).join(" ")}`);
-  if (discipline === "gym") return ["barbell", "dumbbell", "machine", "cable", "kettlebells", "ez barbell", "smith machine"].includes(item.equipment ?? "");
-  if (discipline === "calisthenics") return item.equipment === "body only" || /traction|pull up|chin up|dips?|pompe|push up|muscle up|handstand|front lever|back lever|l sit|pistol|planche|hollow|anneaux/.test(text);
+  if (discipline === "gym") return item.equipmentDetails?.some(value => ["barbell", "dumbbell", "machine", "cable", "kettlebell", "suspension straps"].includes(value)) ?? false;
+  if (discipline === "calisthenics") return item.equipmentDetails?.includes("body only") === true || /traction|pull up|chin up|dips?|pompe|push up|muscle up|handstand|front lever|back lever|l sit|pistol|planche|hollow|anneaux/.test(text);
   return /traction|pull up|chin up|dips?|muscle up|squat/.test(text);
 }
 
@@ -4616,20 +4189,17 @@ function TrainingAcademy() {
 }
 
 function MovementGuide() {
-  const [atlasMuscle, setAtlasMuscle] = useState<MuscleZone | null>(null);
   const [catalog, setCatalog] = useState<VideoExercise[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<
     "loading" | "ready" | "error"
   >("loading");
   const [search, setSearch] = useState("");
-  const [equipmentFilter, setEquipmentFilter] =
-    useState<CatalogEquipmentFilter | null>(null);
+  const [filters,setFilters]=useState<Record<string,string>>({});
   const [disciplineFilter, setDisciplineFilter] = useState<GuideDiscipline | null>(null);
   const [catalogPage, setCatalogPage] = useState(1);
   const [selectedExercise, setSelectedExercise] =
     useState<VideoExercise | null>(null);
   const catalogRef = useRef<HTMLElement | null>(null);
-  const scrollToCatalog = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
     setCatalogStatus("loading");
@@ -4646,50 +4216,27 @@ function MovementGuide() {
       });
     return () => controller.abort();
   }, []);
-  const catalogZones = (item: CatalogExercise) => {
-    const mapping: Record<string, MuscleZone> = {
-      chest: "pectoraux",
-      shoulders: "épaules",
-      biceps: "biceps",
-      triceps: "triceps",
-      forearms: "avant-bras",
-      abdominals: "abdominaux",
-      lats: "dorsaux",
-      "middle back": "dorsaux",
-      traps: "trapèzes",
-      neck: "trapèzes",
-      "lower back": "lombaires",
-      glutes: "fessiers",
-      quadriceps: "quadriceps",
-      hamstrings: "ischio-jambiers",
-      adductors: "adducteurs",
-      abductors: "abducteurs",
-      calves: "mollets",
+  const videoExercises = catalog;
+  const facets = useMemo(()=>{
+    const facet=(label:string,values:(v:VideoExercise)=>string[],translate:(v:string)=>string)=>{
+      const keys=[...new Set(catalog.flatMap(values))];
+      return {label,values,options:keys.map(k=>({key:k,label:translate(k)??k})).sort((a,b)=>a.label.localeCompare(b.label,"fr"))};
     };
-    return [...item.primaryMuscles, ...item.secondaryMuscles]
-      .map((value) => mapping[value])
-      .filter(Boolean);
-  };
-  const [includeGuides, setIncludeGuides] = useState(false);
-  const videoExercises = includeGuides ? catalog : catalog.filter(item => item.gifUrl);
-  const atlasItems = (Object.keys(muscleZoneLabels) as MuscleZone[]).map(
-    (zone) => ({
-      zone,
-      primary: true,
-      count: videoExercises.filter((item) => catalogZones(item).includes(zone)).length,
-    }),
-  );
-  const selectedEquipment = catalogEquipmentFilters.find(
-    (filter) => filter.id === equipmentFilter,
-  );
+    return [
+      facet("Matériel",v=>v.equipmentDetails??[],gearLabel),
+      facet("Niveau",v=>v.difficulty?[v.difficulty]:[],k=>levels[k]),
+      facet("Mouvement",v=>v.patterns,k=>patterns[k]),
+      facet("Lieu estimé",v=>v.places,k=>k),
+      facet("Muscle",v=>[...v.primaryMuscles,...v.secondaryMuscles],k=>frenchMuscles[k]),
+    ];
+  },[catalog]);
   const normalizedSearch = normalizeName(search);
   const filtered = videoExercises.filter((item) => {
     const searchable = normalizeName(
       [
         item.name,
         item.englishName ?? "",
-        item.originalName ?? "",
-        item.animationName ?? "",
+        ...(item.aliases ?? []),
         ...item.primaryMuscles,
         ...item.secondaryMuscles,
         ...item.primaryMuscles.map((muscle) =>
@@ -4700,16 +4247,15 @@ function MovementGuide() {
         ),
         item.equipment ?? "",
         ...(item.equipmentDetails ?? []),
-        frenchLabel(item.equipment, frenchEquipment, "materiel libre"),
+        ...(item.equipmentDetails??[]).map(gearLabel),
+        ...item.patterns.map(p=>patterns[p]),
       ].join(" "),
     );
     return (
 
       (!normalizedSearch || searchable.includes(normalizedSearch)) &&
       matchesGuideDiscipline(item, disciplineFilter) &&
-      (!atlasMuscle || catalogZones(item).includes(atlasMuscle)) &&
-      (!selectedEquipment ||
-        selectedEquipment.values.some((value) => value === item.equipment))
+      facets.every(f=>!filters[f.label]||f.values(item).includes(filters[f.label]))
     );
   });
   const pageSize = 20;
@@ -4733,32 +4279,13 @@ function MovementGuide() {
     setSearch(value);
     setCatalogPage(1);
   };
-  const selectAtlasMuscle = (zone: MuscleZone | null) => {
-    scrollToCatalog.current = Boolean(zone);
-    setAtlasMuscle(zone);
-    setCatalogPage(1);
-  };
   const resetGuideFilters = () => {
     setSearch("");
-    setEquipmentFilter(null);
+    setFilters({});
     setDisciplineFilter(null);
-    setAtlasMuscle(null);
     setCatalogPage(1);
   };
-  const hasActiveFilters = Boolean(search || equipmentFilter || atlasMuscle || disciplineFilter);
-  useEffect(() => {
-    if (!atlasMuscle || !scrollToCatalog.current) return;
-    scrollToCatalog.current = false;
-    const frame = window.requestAnimationFrame(() => {
-      catalogRef.current?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "start",
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [atlasMuscle]);
+  const hasActiveFilters = Boolean(search || Object.values(filters).some(Boolean) || disciplineFilter);
   return (
     <div className="page tools-page">
       <PageTitle
@@ -4766,6 +4293,7 @@ function MovementGuide() {
         title="Guide des mouvements"
         text="Comprenez chaque exercice avant de le pratiquer."
       />
+      <details className="guide-extras"><summary>Découvrir les disciplines et les conseils</summary>
       <TrainingAcademy />
       <section className="discipline-paths">
         <div className="section-title"><div><span className="eyebrow">CHOISIR MA PRATIQUE</span><h2>Un catalogue adapté à votre sport</h2></div>{disciplineFilter && <button className="secondary" onClick={() => setDisciplineFilter(null)}>Afficher tout</button>}</div>
@@ -4796,44 +4324,22 @@ function MovementGuide() {
           </section>
         )}
       </section>
-      <MuscleAtlas
-        guide
-        items={atlasItems}
-        selected={atlasMuscle}
-        onSelect={selectAtlasMuscle}
-      />
-      {atlasMuscle && (
-        <p role="status">
-          {filtered.length} exercices associés à {muscleZoneLabels[atlasMuscle]}{" "}
-          — résultats dans le catalogue ci-dessous.
-        </p>
-      )}
+      </details>
       <section
         className="catalog-guide"
         ref={catalogRef}
-        key={`${atlasMuscle ?? "all"}-${equipmentFilter ?? "none"}`}
       >
         <div className="section-title">
           <div>
             <span className="eyebrow">
-              {atlasMuscle ? "RÉSULTATS FILTRÉS" : "CATALOGUE COMPLET"}
+              {hasActiveFilters ? "RÉSULTATS FILTRÉS" : "CATALOGUE COMPLET"}
             </span>
-            <h2>
-              {atlasMuscle
-                ? `Exercices : ${muscleZoneLabels[atlasMuscle]}`
-                : "Tous les exercices"}
-            </h2>
+            <h2>Exercices</h2>
           </div>
           <span className="count-pill">
             {filtered.length} résultat{filtered.length > 1 ? "s" : ""}
           </span>
         </div>
-        <label>
-          <input type="checkbox" checked={includeGuides} onChange={(event) => {
-            setIncludeGuides(event.target.checked);
-            setCatalogPage(1);
-          }} /> Inclure les fiches sans démo
-        </label>
         <div className="catalog-toolbar">
           <label className="guide-search-label">
             <span>Rechercher dans le catalogue</span>
@@ -4856,26 +4362,19 @@ function MovementGuide() {
               )}
             </span>
           </label>
-          <div
-            className="equipment-filters"
-            role="group"
-            aria-label="Filtrer par matériel"
-          >
-            {catalogEquipmentFilters.map((filter) => (
-              <button
-                type="button"
-                key={filter.id}
-                aria-pressed={equipmentFilter === filter.id}
-                onClick={() => {
-                  setEquipmentFilter((current) =>
-                    current === filter.id ? null : filter.id,
-                  );
-                  setCatalogPage(1);
-                }}
-              >
-                {filter.label}
-              </button>
-            ))}
+          <div className="mk-filters">
+            <label>Discipline<select value={disciplineFilter??""} onChange={e=>{setDisciplineFilter((e.target.value||null) as GuideDiscipline|null);setCatalogPage(1)}}>
+              <option value="">Toutes</option>
+              {disciplineGuides.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
+            </select></label>
+            {facets.map(f=><label key={f.label}>{f.label}
+              <select value={filters[f.label]??""} onChange={e=>{
+                setFilters({...filters,[f.label]:e.target.value});setCatalogPage(1);
+              }}>
+                <option value="">Tout</option>
+                {f.options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}
+              </select>
+            </label>)}
           </div>
           {hasActiveFilters && (
             <button
@@ -4919,10 +4418,10 @@ function MovementGuide() {
                 setSelectedExercise(item);
               }}
             >
-              {item.gifUrl || item.images[0] ? (
-                <img
+              {item.images[0] ? (
+                <ExerciseImage
                   className="catalog-guide-thumb"
-                  src={item.gifUrl || catalogImage(item.images[0])}
+                  src={item.images[0]}
                   referrerPolicy="no-referrer"
                   alt=""
                   loading="lazy"
@@ -4936,7 +4435,7 @@ function MovementGuide() {
                 <b>
                   {item.name}
                   <em className="catalog-video-badge">
-                    {item.gifUrl ? <><Play fill="currentColor" /> Démo</> : "Fiche"}
+                    {item.videoUrl ? <><Play fill="currentColor" /> Démo</> : "Fiche"}
                   </em>
                 </b>
                 <small>
@@ -4954,7 +4453,7 @@ function MovementGuide() {
                 </small>
               </div>
               <span>
-                {item.gifUrl ? "Voir la démo" : "Voir la fiche"} <ChevronRight size={15} />
+                {item.videoUrl ? "Voir la démo" : "Voir la fiche"} <ChevronRight size={15} />
               </span>
             </button>
           );
@@ -5273,9 +4772,9 @@ function WorkoutTools({ initial = null }: { initial?: ToolPreset | null }) {
     return () => window.clearInterval(interval);
   }, [mode, running]);
 
-  return (
-    <div className="page tools-page">
-      <section className="timer-studio">
+  const focused = running || startCountdown !== null;
+  const timer = (
+      <section className={focused ? "timer-studio timer-focus" : "timer-studio"}>
         {menu ? (
           <div className="timer-menu">
             <h1>
@@ -5329,7 +4828,7 @@ function WorkoutTools({ initial = null }: { initial?: ToolPreset | null }) {
               <section
                 className={`timer-card ${analog ? "analog" : ""} ${running ? "is-running" : "is-paused"} ${startCountdown !== null ? "is-countdown" : `phase-${phase}`} mode-${mode.toLowerCase().replace(/è/g, "e")}`}
               >
-                <span>
+                <span className={phase === "rest" || startCountdown !== null ? "timer-phase" : ""}>
                   {startCountdown !== null
                     ? "PRÉPAREZ-VOUS"
                     : phase === "done"
@@ -5521,8 +5020,8 @@ function WorkoutTools({ initial = null }: { initial?: ToolPreset | null }) {
           </>
         )}
       </section>
-    </div>
   );
+  return focused ? createPortal(timer, document.body) : <div className="page tools-page">{timer}</div>;
 }
 
 function WorkoutScreen({
@@ -5566,22 +5065,12 @@ function WorkoutScreen({
   const [demo, setDemo] = useState<Exercise | null>(null);
   const [workoutVideoCatalog, setWorkoutVideoCatalog] = useState<VideoExercise[]>([]);
 
-  const [selectedMuscle, setSelectedMuscle] = useState<MuscleZone | null>(null);
   const [restRemaining, setRestRemaining] = useState<number | null>(null);
   const current = nextSeries(workout.exercises);
   const currentExerciseIndex = current?.index ?? -1;
   const currentExercise =
     currentExerciseIndex >= 0 ? workout.exercises[currentExerciseIndex] : null;
   const currentSetIndex = currentExercise?.done ?? 0;
-  const visibleExercises = selectedMuscle
-    ? workout.exercises.filter((exercise) => {
-        const muscles = inferExerciseMuscles(exercise);
-        return (
-          muscles.primary.includes(selectedMuscle) ||
-          muscles.secondary.includes(selectedMuscle)
-        );
-      })
-    : workout.exercises;
   const elapsed = `${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
   useEffect(() => {
     const controller = new AbortController();
@@ -5589,10 +5078,7 @@ function WorkoutScreen({
     return ()=>controller.abort();
   },[]);
   const videoForExercise = (exercise: Exercise) => {
-    const match = exercise.videoId
-      ? workoutVideoCatalog.find(v => v.id === exercise.videoId || v.sourceId === exercise.videoId)
-      : undefined;
-    return match ?? findExerciseVideo(workoutVideoCatalog, exercise.name);
+    return findExerciseVideo(workoutVideoCatalog, exercise.name, exercise.videoId);
   };
   const hasDemo = (e: Exercise) => Boolean(e.imageUrl || e.instructions?.length || videoForExercise(e));
   useEffect(() => {
@@ -5714,24 +5200,7 @@ function WorkoutScreen({
               <Clock3 />≈ {workout.duration} min
             </span>
           </div>
-          <WorkoutMuscleMap
-            exercises={workout.exercises}
-            selected={selectedMuscle}
-            onSelect={setSelectedMuscle}
-          />
-          {selectedMuscle && (
-            <div className="muscle-filter-result">
-              <b>
-                {visibleExercises.length} exercice
-                {visibleExercises.length > 1 ? "s" : ""}
-              </b>{" "}
-              pour {muscleZoneLabels[selectedMuscle]}
-              <button type="button" onClick={() => setSelectedMuscle(null)}>
-                Effacer le filtre
-              </button>
-            </div>
-          )}
-          {visibleExercises.map((e) => (
+          {workout.exercises.map((e) => (
             <div className="exercise-row" key={e.id}>
               <span className="order">
                 {String(
@@ -5745,7 +5214,7 @@ function WorkoutScreen({
                 onClick={() => hasDemo(e) && setDemo(e)}
               >
                 {e.imageUrl ? (
-                  <img src={e.imageUrl} alt={e.name} />
+                  <ExerciseImage src={e.imageUrl} alt={e.name} />
                 ) : (
                   <Dumbbell />
                 )}
@@ -5898,7 +5367,7 @@ function WorkoutScreen({
                         onClick={() => hasDemo(e) && setDemo(e)}
                       >
                         {e.imageUrl ? (
-                          <img src={e.imageUrl} alt={e.name} />
+                          <ExerciseImage src={e.imageUrl} alt={e.name} />
                         ) : (
                           <Dumbbell />
                         )}
@@ -5933,7 +5402,7 @@ function WorkoutScreen({
                         disabled={!hasDemo(e)}
                         aria-label={videoForExercise(e) ? `Voir la fiche de ${e.name}` : `Voir la fiche de ${e.name}`}
                       >
-                        {videoForExercise(e) ? <><Play /><span>{videoForExercise(e)?.gifUrl ? "GIF" : "Fiche"}</span></> : e.imageUrl ? <Play /> : <MoreHorizontal />}
+                        {videoForExercise(e) ? <><Play /><span>{videoForExercise(e)?.videoUrl ? "Vidéo" : "Fiche"}</span></> : e.imageUrl ? <Play /> : <MoreHorizontal />}
                       </button>
                     </div>
                     <div className="set-header">
@@ -6246,8 +5715,8 @@ function ExerciseDemo({
             <X />
           </button>
         </div>
-        {!video?.gifUrl && exercise.imageUrl && (
-          <img src={exercise.imageUrl} alt={exercise.name} style={{ maxWidth: "100%", maxHeight: "50dvh" }} />
+        {!video?.videoUrl && exercise.imageUrl && (
+          <ExerciseImage src={exercise.imageUrl} alt={exercise.name} style={{ maxWidth: "100%", maxHeight: "50dvh" }} />
         )}
         {video ? <ExerciseCard item={video} /> : exercise.instructions?.length ? (
           <ol>{exercise.instructions.map(step => <li key={step}>{step}</li>)}</ol>
@@ -6406,12 +5875,8 @@ function Progress() {
   );
   const totalVolume = volumeOf(logs);
   return (
-    <div className="page">
-      <PageTitle
-        eyebrow="VOTRE ÉVOLUTION"
-        title="Progression"
-        text="L’essentiel pour voir que vos efforts portent leurs fruits."
-      />
+    <div className="page progress-overview">
+      <h1>Progression</h1>
       <section className={`progress-insight ${insight.tone}`}>
         <span>
           <Activity />
@@ -6452,10 +5917,8 @@ function Progress() {
           note={`${thisMonth} séance${thisMonth > 1 ? "s" : ""} ce mois-ci`}
         />
       </div>
-      <section className="training-calendar-card">
+      <details className="more-panel"><summary>Calendrier sur 28 jours</summary><section className="training-calendar-card">
         <div>
-          <span className="eyebrow">RÉGULARITÉ</span>
-          <h2>28 derniers jours</h2>
           <p>
             {trainingDays.size} jour{trainingDays.size > 1 ? "s" : ""}{" "}
             d’entraînement ·{" "}
@@ -6482,14 +5945,10 @@ function Progress() {
             );
           })}
         </div>
-      </section>
-      <section className="chart-card">
+      </section></details>
+      <details className="more-panel"><summary>Volume par séance</summary><section className="chart-card">
         <div className="section-title">
-          <div>
-            <span className="eyebrow">VOLUME PAR SÉANCE</span>
-            <h2>Votre charge de travail</h2>
-          </div>
-          <select
+          <select aria-label="Période"
             value={chartRange}
             onChange={(event) =>
               setChartRange(event.target.value as "8" | "20" | "all")
@@ -6520,14 +5979,8 @@ function Progress() {
           <span>Anciennes séances</span>
           <span>Aujourd’hui</span>
         </div>
-      </section>
-      <section className="exercise-progress-card">
-        <div className="section-title">
-          <div>
-            <span className="eyebrow">RECORDS PERSONNELS</span>
-            <h2>Vos performances</h2>
-          </div>
-        </div>
+      </section></details>
+      <details className="more-panel"><summary>Performances par exercice</summary><section className="exercise-progress-card">
         {exerciseProgress.length ? (
           <>
             <label className="progress-exercise-search">
@@ -6567,7 +6020,7 @@ function Progress() {
             Terminez une séance pour suivre vos exercices.
           </p>
         )}
-      </section>
+      </section></details>
       <section>
         <div className="section-title">
           <h2>Historique récent</h2>
@@ -6808,27 +6261,11 @@ function Coach({
           <h1>
             Bonjour {displayName.split(" ")[0]} <span>👋</span>
           </h1>
-          <p>Voici ce qui mérite votre attention aujourd’hui.</p>
+
         </div>
         <InviteClientButton notify={notify} />
       </div>
-      <div className="coach-stats">
-        <Stat
-          label="Clients actifs"
-          value={String(coachClients.length)}
-          note={loading ? "Chargement…" : "Relations Supabase"}
-        />
-        <Stat
-          label="Séances cette semaine"
-          value={String(weeklySessions)}
-          note="Séances réellement terminées"
-        />
-        <Stat
-          label="Actifs cette semaine"
-          value={String(activeThisWeek)}
-          note={`sur ${coachClients.length} clients`}
-        />
-      </div>
+      {(loading||coachClients.length>0)&&<p className="coach-week">{loading?"Chargement…":`${activeThisWeek} sur ${coachClients.length} clients actifs · ${weeklySessions} séance${weeklySessions>1?"s":""} cette semaine`}</p>}
       {firebaseAuth.currentUser && (
         <CoachLivePanel
           coachId={firebaseAuth.currentUser.uid}
@@ -6836,10 +6273,9 @@ function Coach({
           onOpenClient={onSelectClient}
         />
       )}
-      <section>
+      {needsAttention.length>0&&<section>
         <div className="section-title">
           <div>
-            <span className="eyebrow">BOÎTE D’ATTENTION</span>
             <h2>À traiter aujourd’hui</h2>
           </div>
           <span className="count-pill">
@@ -6848,24 +6284,12 @@ function Coach({
           </span>
         </div>
         <div className="attention-list">
-          {needsAttention.length === 0 ? (
-            <div className="data-empty">
-              Aucune alerte réelle pour le moment.
-            </div>
-          ) : (
-            needsAttention.map((c, i) => (
+          {needsAttention.map((c) => (
               <button
-                className="attention"
+                className="attention coach-followup"
                 key={c.id}
                 onClick={() => onSelectClient(c.id)}
               >
-                <span
-                  className={
-                    "status " + (i === 0 ? "green" : i === 1 ? "red" : "orange")
-                  }
-                >
-                  {i === 1 ? <CircleAlert /> : <Activity />}
-                </span>
                 <span className="avatar" style={{ background: c.color }}>
                   {c.initials}
                 </span>
@@ -6878,23 +6302,17 @@ function Coach({
                   </p>
                 </div>
                 <span className="attention-action">
-                  {i === 0
-                    ? "Voir le bilan"
-                    : i === 1
-                      ? "Examiner"
-                      : "Relancer"}
+                  Voir le bilan
                   <ChevronRight />
                 </span>
               </button>
-            ))
-          )}
+            ))}
         </div>
-      </section>
-      <section>
+      </section>}
+      {coachClients.length>0&&<section>
         <div className="section-title">
           <div>
-            <span className="eyebrow">ACTIVITÉ DES CLIENTS</span>
-            <h2>Cette semaine</h2>
+            <h2>Activité des clients</h2>
           </div>
           <button className="text-button" onClick={() => setScreen("clients")}>
             Tous les clients
@@ -6939,7 +6357,7 @@ function Coach({
             </button>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }
@@ -7270,6 +6688,7 @@ function Clients({
   );
 }
 function Profile({
+  onSetup,
   onPhotoChange,
   role,
   displayName,
@@ -7282,6 +6701,7 @@ function Profile({
   role: Role;
   displayName: string;
   email: string;
+  onSetup:()=>void;
   onPhotoChange: (url: string) => void;
   demoMode: boolean;
   onRole: () => void;
@@ -7460,12 +6880,8 @@ function Profile({
     onSignOut();
   };
   return (
-    <div className="page">
-      <PageTitle
-        eyebrow="COMPTE"
-        title="Votre profil"
-        text="Préférences et connexion à votre accompagnement."
-      />
+    <div className="page profile-overview">
+      <h1>Profil</h1>
       <section className="settings-card">
         <div className="profile-line">
           {avatarUrl ? (
@@ -7494,7 +6910,7 @@ function Profile({
         {avatarMessage && <div role="status" className="profile-message">{avatarMessage}</div>}
         <button onClick={onNotifications}>
           <Bell />
-          Notifications de messages
+          Messagerie
           <ChevronRight />
         </button>
         <button onClick={() => setPreferencesOpen((value) => !value)} aria-expanded={preferencesOpen}>
@@ -7518,6 +6934,9 @@ function Profile({
             <ChevronRight />
           </button>
         )}
+        {!demoMode && (isCoach||role==="solo"||role==="client") && <button type="button" onClick={onSetup}>
+          <UserRound />{isCoach?"Mon parcours coach":"Personnaliser mes objectifs"}<ChevronRight />
+        </button>}
         <button className="logout-row" onClick={onSignOut}>
           <LogOut />
           {demoMode ? "Quitter la démonstration" : "Se déconnecter"}
@@ -7525,12 +6944,8 @@ function Profile({
         </button>
       </section>
       {!demoMode && (
-        <section className="profile-edit-card physical-profile-card">
+        <details className="more-panel"><summary>Profil physique et nutrition</summary><section className="profile-edit-card physical-profile-card">
           <div className="physical-profile-heading">
-            <div>
-              <span className="eyebrow">OBJECTIF PERSONNEL</span>
-              <h2>Profil physique et nutrition</h2>
-            </div>
             {calculateNutritionGoals(nutritionProfile) && (
               <strong>
                 {calculateNutritionGoals(nutritionProfile)?.calories} kcal/j
@@ -7635,6 +7050,7 @@ function Profile({
                   })
                 }
               >
+                <option value="performance">Performance (maintien)</option>
                 <option value="loss">Perte de poids progressive</option>
                 <option value="maintain">Maintien</option>
                 <option value="muscle_gain">Prise de muscle (surplus léger)</option>
@@ -7703,11 +7119,11 @@ function Profile({
               : "Enregistrer et appliquer à Nutrition"}
           </button>
           {message && <div className="profile-message">{message}</div>}
-        </section>
+        </section></details>
       )}
       {!demoMode && (
-        <section className="profile-edit-card">
-          <h2>Informations du compte</h2>
+        <details className="more-panel"><summary>Informations du compte</summary><section className="profile-edit-card">
+
           <form onSubmit={saveProfile}>
             <label>
               Nom affiché
@@ -7726,6 +7142,9 @@ function Profile({
                 required
               />
             </label>
+            {!demoMode && firebaseAuth.currentUser?.email === nextEmail.trim() && (
+              <EmailConfirmation key={nextEmail} user={firebaseAuth.currentUser} />
+            )}
             <label>
               Photo de profil — URL
               <input
@@ -7749,15 +7168,15 @@ function Profile({
               {saving ? "Enregistrement…" : "Enregistrer les modifications"}
             </button>
           </form>
-        </section>
+        </section></details>
       )}
       {!demoMode && (
         <nav className="legal"><a href="?page=confidentialite">Confidentialité</a> · <a href="?page=cgu">CGU</a> · <a href="?page=assistance">Assistance</a></nav>
       )}
       {!demoMode && (
-        <section className="danger-zone">
+        <details className="more-panel"><summary>Suppression du compte</summary><section className="danger-zone">
           <div>
-            <h2>Supprimer mon compte</h2>
+
             <p>Cette action efface définitivement le compte et ses données.</p>
           </div>
           <button
@@ -7766,7 +7185,7 @@ function Profile({
           >
             Supprimer mon compte
           </button>
-        </section>
+        </section></details>
       )}
       <AlertDialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialog.Portal>
@@ -7841,98 +7260,27 @@ function Stat({
     </div>
   );
 }
-function MobileNav({
-  role,
-  screen,
-  setScreen,
-  onNutritionAction,
-}: {
-  role: Role;
-  screen: Screen;
-  setScreen: (s: Screen) => void;
-  onNutritionAction: (action: "scanner" | "recipes") => void;
-}) {
-  const [nutritionMenuOpen, setNutritionMenuOpen] = useState(false);
-  return (
-    <nav className="mobile-nav" aria-label="Navigation principale">
-      <Nav
-        active={screen === "home"}
-        icon={<Home />}
-        label="Accueil"
-        onClick={() => setScreen("home")}
-      />
-      {role === "coach" ? (
-        <Nav
-          active={screen === "clients" || screen === "client-detail"}
-          icon={<UsersRound />}
-          label="Clients"
-          onClick={() => setScreen("clients")}
-        />
-      ) : (
-        <Nav
-          active={screen === "sessions" || screen === "workout"}
-          icon={<Dumbbell />}
-          label="Séances"
-          onClick={() => setScreen("sessions")}
-        />
-      )}
-      {role === "coach" ? (
-        <Nav
-          active={screen === "guide"}
-          icon={<BookOpen />}
-          label="Guide"
-          onClick={() => setScreen("guide")}
-        />
-      ) : (
-        <div className="nutrition-quick-wrap">
-          {nutritionMenuOpen && (
-            <div className="nutrition-quick-menu" role="menu" data-repflow-back="" onClick={() => setNutritionMenuOpen(false)}>
-              <button
-                onClick={() => {
-                  onNutritionAction("scanner");
-                  setNutritionMenuOpen(false);
-                }}
-              >
-                <span>
-                  <ScanBarcode />
-                </span>
-                <b>Scanner</b>
-              </button>
-              <button
-                onClick={() => {
-                  onNutritionAction("recipes");
-                  setNutritionMenuOpen(false);
-                }}
-              >
-                <span>
-                  <ChefHat />
-                </span>
-                <b>Recettes</b>
-              </button>
-            </div>
-          )}
-          <Nav
-            active={screen === "nutrition"}
-            icon={<Utensils />}
-            label="Nutrition"
-            onClick={() => setNutritionMenuOpen((open) => !open)}
-          />
-        </div>
-      )}
-      <Nav
-        active={screen === "social"}
-        icon={<UsersRound />}
-        label="Communauté"
-        onClick={() => setScreen("social")}
-      />
-      <Nav
-        active={screen === "profile"}
-        icon={<UserRound />}
-        label="Profil"
-        onClick={() => setScreen("profile")}
-      />
-    </nav>
-  );
+type NavigationProps={screen:Screen;setScreen:(s:Screen)=>void};
+function MemberNav({screen,setScreen,desktop=false}:NavigationProps & {desktop?:boolean}) {
+ return <>
+  <Nav active={screen==="home"} icon={<Home/>} label="Accueil" onClick={()=>setScreen("home")}/>
+  <Nav active={["sessions","workout","planning","guide"].includes(screen)} icon={<Dumbbell/>} label="Séances" onClick={()=>setScreen("sessions")}/>
+  {desktop&&<Nav active={screen==="tools"} icon={<TimerReset/>} label="Outils" onClick={()=>setScreen("tools")}/>}
+  <Nav active={screen==="nutrition"} icon={<Utensils/>} label="Nutrition" onClick={()=>setScreen("nutrition")}/>
+  <Nav active={screen==="progress"} icon={<BarChart3/>} label={desktop?"Progression":"Progrès"} onClick={()=>setScreen("progress")}/>
+  {!desktop&&<Nav active={screen==="profile"} icon={<UserRound/>} label="Profil" onClick={()=>setScreen("profile")}/>}
+ </>;
+}
+function MobileNav({role,screen,setScreen}:NavigationProps & {role:Role}) {
+ return <nav className="mobile-nav" aria-label="Navigation principale">
+ {role==="coach"?<>
+  <Nav active={screen==="home"} icon={<Home/>} label="Accueil" onClick={()=>setScreen("home")}/>
+  <Nav active={screen==="clients"||screen==="client-detail"} icon={<UsersRound/>} label="Clients" onClick={()=>setScreen("clients")}/>
+  <Nav active={screen==="guide"} icon={<BookOpen/>} label="Guide" onClick={()=>setScreen("guide")}/>
+  <Nav active={screen==="social"} icon={<UsersRound/>} label="Communauté" onClick={()=>setScreen("social")}/>
+  <Nav active={screen==="profile"} icon={<UserRound/>} label="Profil" onClick={()=>setScreen("profile")}/>
+ </>:<MemberNav screen={screen} setScreen={setScreen}/>}
+ </nav>;
 }
 
 export default App;

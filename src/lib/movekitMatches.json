@@ -1,0 +1,520 @@
+{
+  "band-shrug": {
+    "ids": [
+      "exdb-1018-trmte8s"
+    ]
+  },
+  "barbell-bench-press": {
+    "name": "Développé couché",
+    "ids": [
+      "exdb-0025-EIeI8Vf",
+      "wger-73"
+    ]
+  },
+  "barbell-bent-over-row": {
+    "name": "Rowing à la barre",
+    "ids": [
+      "exdb-0027-eZyBC3j",
+      "wger-83"
+    ]
+  },
+  "barbell-clean-and-press": {
+    "ids": [
+      "exdb-0028-SGY8Zui"
+    ]
+  },
+  "barbell-close-grip-bench-press": {
+    "ids": [
+      "exdb-0030-J6Dx1Mu"
+    ]
+  },
+  "barbell-curl": {
+    "ids": [
+      "exdb-0031-25GPyDY",
+      "wger-91"
+    ]
+  },
+  "barbell-deadlift": {
+    "name": "Soulevé de terre",
+    "ids": [
+      "exdb-0032-ila4NZS",
+      "wger-184"
+    ]
+  },
+  "barbell-drag-curl": {
+    "ids": [
+      "exdb-0038-IENzBdA"
+    ]
+  },
+  "barbell-incline-bench-press": {
+    "ids": [
+      "exdb-0047-3TZduzM",
+      "wger-538"
+    ]
+  },
+  "barbell-pullover": {
+    "ids": [
+      "exdb-0073-i6LWjok"
+    ]
+  },
+  "barbell-rack-pull": {
+    "ids": [
+      "exdb-0074-za9Ni4z"
+    ]
+  },
+  "barbell-shrug": {
+    "ids": [
+      "exdb-0095-dG7tG5y"
+    ]
+  },
+  "barbell-squat": {
+    "name": "Squat",
+    "ids": []
+  },
+  "barbell-thruster": {
+    "ids": [
+      "exdb-3305-f7Y9eDZ"
+    ]
+  },
+  "barbell-upright-row": {
+    "ids": [
+      "exdb-0120-UDlhcO8"
+    ]
+  },
+  "barbell-wrist-curl": {
+    "ids": [
+      "exdb-0126-82LxxkW"
+    ]
+  },
+  "bench-dips": {
+    "name": "Dips sur banc",
+    "ids": []
+  },
+  "bodyweight-squat": {
+    "name": "Squat au poids du corps",
+    "ids": []
+  },
+  "burpee": {
+    "ids": [
+      "exdb-1160-dK9394r"
+    ]
+  },
+  "cable-bar-pushdown": {
+    "name": "Extension triceps",
+    "ids": []
+  },
+  "cable-bench-press": {
+    "ids": [
+      "exdb-0151-7xI5MXA"
+    ]
+  },
+  "cable-incline-bench-press": {
+    "ids": [
+      "exdb-0169-Vh0GsK4"
+    ]
+  },
+  "cable-rope-pushdown": {
+    "name": "Extension triceps à la corde",
+    "ids": []
+  },
+  "cable-side-bend": {
+    "ids": [
+      "exdb-0222-wPypxFY"
+    ]
+  },
+  "chin-ups": {
+    "name": "Tractions en supination",
+    "ids": []
+  },
+  "decline-push-up": {
+    "ids": [
+      "exdb-0279-i5cEhka"
+    ]
+  },
+  "diamond-push-ups": {
+    "ids": [
+      "exdb-0259-x6KpKpq"
+    ]
+  },
+  "dumbbell-bench-press": {
+    "name": "Développé couché haltères",
+    "ids": [
+      "exdb-0289-SpYC0Kp",
+      "wger-75"
+    ]
+  },
+  "dumbbell-concentration-curl": {
+    "ids": [
+      "exdb-0297-gvsWLQw"
+    ]
+  },
+  "dumbbell-decline-bench-press": {
+    "ids": [
+      "exdb-0301-DwhEmmE"
+    ]
+  },
+  "dumbbell-front-raise": {
+    "ids": [
+      "exdb-0310-3eGE2JC"
+    ]
+  },
+  "dumbbell-goblet-squat": {
+    "ids": [
+      "exdb-1760-yn8yg1r"
+    ]
+  },
+  "dumbbell-hammer-curl": {
+    "ids": [
+      "exdb-0313-slDvUAU",
+      "wger-272"
+    ]
+  },
+  "dumbbell-incline-bench-press": {
+    "name": "Développé incliné haltères",
+    "ids": [
+      "exdb-0314-ns0SIbU",
+      "wger-537"
+    ]
+  },
+  "dumbbell-incline-curl": {
+    "name": "Curl incliné",
+    "ids": [
+      "exdb-0318-ae9UoXQ"
+    ]
+  },
+  "dumbbell-incline-hammer-curl": {
+    "ids": [
+      "exdb-0320-ByX0WxV"
+    ]
+  },
+  "dumbbell-lateral-raise": {
+    "name": "Élévations latérales",
+    "ids": [
+      "exdb-0334-DsgkuIt",
+      "wger-348"
+    ]
+  },
+  "dumbbell-preacher-curl": {
+    "ids": [
+      "exdb-0372-jivWf8n"
+    ]
+  },
+  "dumbbell-seated-overhead-press": {
+    "name": "Développé épaules",
+    "ids": []
+  },
+  "dumbbell-shrug": {
+    "ids": [
+      "exdb-0406-NJzBsGJ",
+      "wger-572"
+    ]
+  },
+  "dumbbell-side-bend": {
+    "ids": [
+      "exdb-0407-IpONWYv"
+    ]
+  },
+  "dumbbell-single-leg-calf-raise": {
+    "ids": [
+      "exdb-0409-1kB3Wmk"
+    ]
+  },
+  "dumbbell-upright-row": {
+    "ids": [
+      "exdb-0437-ainizkb"
+    ]
+  },
+  "incline-push-up": {
+    "ids": [
+      "exdb-0493-B1EVP9F"
+    ]
+  },
+  "inverted-row": {
+    "ids": [
+      "exdb-0499-bZGHsAZ"
+    ]
+  },
+  "kettlebell-swing": {
+    "ids": [
+      "exdb-0549-UHJlbu3"
+    ]
+  },
+  "kettlebell-thruster": {
+    "ids": [
+      "exdb-0550-yWxMvB5"
+    ]
+  },
+  "kettlebell-windmill": {
+    "ids": [
+      "exdb-0554-9Tkqa9O"
+    ]
+  },
+  "machine-leg-extension": {
+    "name": "Extension des jambes",
+    "ids": []
+  },
+  "machine-leg-press": {
+    "name": "Presse à cuisses",
+    "ids": []
+  },
+  "machine-seated-cable-row": {
+    "name": "Tirage horizontal",
+    "ids": []
+  },
+  "mountain-climber": {
+    "ids": [
+      "exdb-0630-RJgzwny"
+    ]
+  },
+  "parralel-bar-dips": {
+    "name": "Dips",
+    "ids": []
+  },
+  "pull-ups": {
+    "name": "Tractions",
+    "ids": [
+      "wger-475"
+    ]
+  },
+  "push-up": {
+    "name": "Pompes",
+    "ids": [
+      "exdb-0662-I4hDWkc"
+    ]
+  },
+  "lunge-walking": {
+    "ids": [
+      "exdb-1460-IZVHb27"
+    ]
+  },
+  "band-assisted-pull-up": {
+    "ids": [
+      "exdb-0970-r1XNRYB"
+    ]
+  },
+  "band-squat": {
+    "ids": [
+      "exdb-1004-TUZLh71"
+    ]
+  },
+  "barbell-romanian-deadlift": {
+    "ids": [
+      "exdb-0085-wQ2c4XD",
+      "wger-507"
+    ]
+  },
+  "cable-front-raise": {
+    "ids": [
+      "exdb-0162-u2X71Np"
+    ]
+  },
+  "cable-kickback": {
+    "ids": [
+      "exdb-0860-HEJ6DIX"
+    ]
+  },
+  "cable-wrist-curl": {
+    "ids": [
+      "exdb-0247-LrV4s90"
+    ]
+  },
+  "dead-bug": {
+    "ids": [
+      "exdb-0276-iny3m5y"
+    ]
+  },
+  "decline-crunch": {
+    "ids": [
+      "exdb-0277-9Ap7miY"
+    ]
+  },
+  "decline-sit-up": {
+    "ids": [
+      "exdb-0282-QLL2gdc"
+    ]
+  },
+  "dumbbell-deadlift": {
+    "ids": [
+      "exdb-0300-nUwVh7b"
+    ]
+  },
+  "dumbbell-push-press": {
+    "ids": [
+      "exdb-1700-FS63wTN"
+    ]
+  },
+  "front-plank": {
+    "name": "Gainage frontal",
+    "ids": []
+  },
+  "jump-rope": {
+    "ids": [
+      "exdb-2612-e1e76I2"
+    ]
+  },
+  "kettlebell-goblet-squat": {
+    "ids": [
+      "exdb-0534-ZA8b5hc"
+    ]
+  },
+  "lat-pulldown": {
+    "name": "Tirage vertical",
+    "ids": []
+  },
+  "machine-hack-squat": {
+    "name": "Hack squat",
+    "ids": []
+  },
+  "machine-hip-abduction": {
+    "name": "Abduction des hanches à la machine",
+    "ids": [
+      "wger-1748"
+    ]
+  },
+  "meadows-row": {
+    "name": "Rowing Meadows",
+    "ids": [
+      "wger-1304"
+    ]
+  },
+  "sissy-squat": {
+    "ids": [
+      "exdb-1489-xdYPUtE"
+    ]
+  },
+  "smith-machine-squat": {
+    "name": "Squat à la machine Smith",
+    "ids": [
+      "wger-1747"
+    ]
+  },
+  "snatch-pull": {
+    "ids": [
+      "exdb-0776-dG5Smob"
+    ]
+  },
+  "trap-bar-deadlift": {
+    "ids": [
+      "exdb-0811-jQGwmxN"
+    ]
+  },
+  "wide-grip-pull-up": {
+    "ids": [
+      "exdb-1429-Qqi7bko"
+    ]
+  },
+  "archer-push-up": {
+    "ids": [
+      "exdb-3294-A9qxk2F"
+    ]
+  },
+  "band-pull-through": {
+    "ids": [
+      "exdb-0991-VtTbiP3"
+    ]
+  },
+  "barbell-glute-bridge": {
+    "ids": [
+      "exdb-1409-qKBpF7I"
+    ]
+  },
+  "barbell-hack-squat": {
+    "ids": [
+      "exdb-0046-5VCj6iH"
+    ]
+  },
+  "barbell-lunge": {
+    "ids": [
+      "exdb-0054-t8iSghb",
+      "wger-46"
+    ]
+  },
+  "barbell-rear-delt-row": {
+    "ids": [
+      "exdb-0076-S9zHIvU"
+    ]
+  },
+  "dumbbell-incline-row": {
+    "ids": [
+      "exdb-0327-7vG5o25"
+    ]
+  },
+  "dumbbell-lying-single-arm-rear-lateral-raise": {
+    "ids": [
+      "exdb-0345-KwFGiEP"
+    ]
+  },
+  "dumbbell-pullover": {
+    "ids": [
+      "exdb-0375-9XjtHvS"
+    ]
+  },
+  "dumbbell-squat": {
+    "ids": [
+      "exdb-0413-HsvHqgf"
+    ]
+  },
+  "muscle-up": {
+    "name": "Muscle-up",
+    "ids": [
+      "exdb-0631-yJUHKTn"
+    ]
+  },
+  "reverse-crunch": {
+    "ids": [
+      "exdb-0872-nCU1Ekp"
+    ]
+  },
+  "scapular-pull-up": {
+    "ids": [
+      "exdb-0688-uTBt1HV"
+    ]
+  },
+  "dumbbell-reverse-lunge": {
+    "ids": [
+      "exdb-0381-SSsBDwB"
+    ]
+  },
+  "bear-crawl": {
+    "ids": [
+      "exdb-3360-0Yz8WdV"
+    ]
+  },
+  "sumo-deadlift": {
+    "name": "Soulevé de terre sumo",
+    "ids": [
+      "wger-630"
+    ]
+  },
+  "barbell-front-raise": {
+    "ids": [
+      "exdb-0041-b2Uoz54"
+    ]
+  },
+  "cable-upright-row": {
+    "ids": [
+      "exdb-0246-cALKspW"
+    ]
+  },
+  "hanging-leg-raise": {
+    "name": "Relevé de jambes suspendu",
+    "ids": [
+      "exdb-0472-I3tsCnC"
+    ]
+  },
+  "archer-pull-up": {
+    "ids": [
+      "exdb-3293-72BC5Za"
+    ]
+  },
+  "hanging-straight-leg-raise": {
+    "ids": [
+      "exdb-0475-4Ml7QFO"
+    ]
+  },
+  "flutter-kick": {
+    "ids": [
+      "exdb-0459-UVo2Qs2"
+    ]
+  }
+}

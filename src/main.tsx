@@ -16,6 +16,7 @@ import './live-tracking.css'
 import './session-tabs.css'
 import './motion.css'
 import './session-composer.css'
+import './simple-layout.css'
 
 if (Capacitor.isNativePlatform()) {
   document.documentElement.classList.add('native-app')
@@ -31,5 +32,3 @@ if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in 
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{legalPage ?? <MessagingProvider><App /></MessagingProvider>}<ToastContainer position="top-right" autoClose={5000} closeOnClick={false} newestOnTop /></React.StrictMode>)
-
-
