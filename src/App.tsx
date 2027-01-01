@@ -3418,6 +3418,7 @@ function SessionComposer({
   const [equipment, setEquipment] = useState("");
   const [demo, setDemo] = useState<VideoExercise | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const [limit, setLimit] = useState(25);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -3431,7 +3432,7 @@ function SessionComposer({
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
   const muscleLabel = (v: string) => frenchLabel(v, frenchMuscles, v);
   const gear = (item: CatalogExercise) => item.equipmentDetails?.map(gearLabel).join(", ") || "Matériel libre";
   const results = useMemo(
@@ -3651,7 +3652,7 @@ function SessionComposer({
             {!results.length && (
               <p>
                 {failed
-                  ? "Fiches indisponibles"
+                  ? <button type="button" onClick={() => { setFailed(false); retry(n => n + 1); }}>Fiches indisponibles · Réessayer</button>
                   : catalog.length
                     ? "Aucun résultat"
                     : "Chargement…"}
@@ -4207,6 +4208,7 @@ function MovementGuide() {
   const [selectedExercise, setSelectedExercise] =
     useState<VideoExercise | null>(null);
   const catalogRef = useRef<HTMLElement | null>(null);
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setCatalogStatus("loading");
@@ -4222,7 +4224,7 @@ function MovementGuide() {
         setCatalogStatus("error");
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
   const videoExercises = catalog;
   const facets = useMemo(()=>{
     const facet=(label:string,values:(v:VideoExercise)=>string[],translate:(v:string)=>string)=>{
@@ -4402,8 +4404,8 @@ function MovementGuide() {
         {(catalogStatus === "error") && (
           <div className="data-error" role="alert">
             <CircleAlert />
-            Le catalogue ne peut pas être chargé. Rechargez la page pour
-            réessayer.
+            Le catalogue ne peut pas être chargé.
+            <button type="button" onClick={() => retry(n => n + 1)}>Réessayer</button>
           </div>
         )}
         {catalogStatus === "ready" && !visible.length && (

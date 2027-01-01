@@ -3,7 +3,18 @@ import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp,
   setDoc, updateDoc, where, writeBatch, runTransaction,
 } from "firebase/firestore";
-import { firebaseAuth, firestore } from "./firebase";
+import { httpsCallable } from "firebase/functions";
+import { firebaseAuth, firebaseFunctions, firestore } from "./firebase";
+
+async function loadClientNames(ids: string[]) {
+  const load = httpsCallable<{ids: string[]}, {id: string; name: string}[]>(firebaseFunctions, "clientNames");
+  const names = new Map<string,string>();
+  for (let i=0; i<ids.length; i+=100) {
+    const result = await load({ids: ids.slice(i,i+100)});
+    for (const {id,name} of result.data) names.set(id,name);
+  }
+  return names;
+}
 
 const iso = (value: unknown) => {
   if (value && typeof value === "object" && "toDate" in value) return (value as { toDate: () => Date }).toDate().toISOString();
@@ -35,15 +46,13 @@ export async function loadCoachClients() {
   const uid = firebaseAuth.currentUser?.uid;
   if (!uid) return [];
   const links = await getDocs(query(collection(firestore, "coach_clients"), where("coach_id", "==", uid), where("status", "==", "active")));
+  const names = await loadClientNames(links.docs.map(link => String(link.data().client_id)));
   return Promise.all(links.docs.map(async (link, index) => {
     const clientId = String(link.data().client_id);
-    const [profile, logs] = await Promise.all([
-      getDoc(doc(firestore, "profiles", clientId)),
-      getDocs(query(collection(firestore, "workout_logs"), where("user_id", "==", clientId))),
-    ]);
+    const logs = await getDocs(query(collection(firestore, "workout_logs"), where("user_id", "==", clientId)));
     const dates = logs.docs.map((item) => String(item.data().completed_at ?? "")).filter(Boolean).sort().reverse();
     const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7)); weekStart.setHours(0, 0, 0, 0);
-    const name = String(profile.data()?.display_name ?? "Client");
+    const name = names.get(clientId) || "Client";
     return { id: clientId, name, initials: name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(), color: ["#dff56d", "#d9e8ff", "#ffe3cf", "#eadcff"][index % 4], lastActivity: dates[0] ?? null, completedThisWeek: dates.filter((date) => new Date(date) >= weekStart).length };
   }));
 }
@@ -157,7 +166,7 @@ export async function loadClientDetails(clientId: string) {
   const uid = firebaseAuth.currentUser?.uid;
   if (!uid) throw new Error("Votre session a expiré.");
   const [profile, assignments, programs, workouts, logs, sets, notes] = await Promise.all([
-    getDoc(doc(firestore, "profiles", clientId)),
+    loadClientNames([clientId]),
     getDocs(query(collection(firestore, "program_assignments"), where("assigned_by", "==", uid), where("client_id", "==", clientId))),
     getDocs(query(collection(firestore, "programs"), where("owner_id", "==", uid))),
     getDocs(query(collection(firestore, "workouts"), where("owner_id", "==", uid))),
@@ -166,7 +175,7 @@ export async function loadClientDetails(clientId: string) {
     getDocs(query(collection(firestore, "coach_client_notes"), where("coach_id", "==", uid), where("client_id", "==", clientId))),
   ]);
   return {
-    name: profile.data()?.display_name ?? "Client",
+    name: profile.get(clientId) || "Client",
     assignments: assignments.docs.map((item) => { const data = item.data(); const program = programs.docs.find((p) => p.id === data.program_id); return { id: item.id, starts_on: data.starts_on, active: data.active, programs: program ? { id: program.id, title: program.data().title, workouts: workouts.docs.filter((w) => w.data().program_id === program.id).map((w) => ({ id: w.id, title: w.data().title })) } : null }; }),
     logs: logs.docs.map((item) => { const data = item.data(); const workout = workouts.docs.find((w) => w.id === data.workout_id); return { id: item.id, completed_at: data.completed_at ?? null, effort: data.effort ?? null, exercise_rpe: readRatings(data.exercise_rpe), workouts: typeof data.workout_title === "string" ? { title: data.workout_title } : workout ? { title: workout.data().title } : null, set_logs: sets.docs.filter((s) => s.data().workout_log_id === item.id).map((s) => ({ load: s.data().load ?? null, reps: s.data().reps ?? null })) }; }).sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at))),
     notes: notes.docs.map((item) => ({ id: item.id, content: item.data().content, created_at: iso(item.data().created_at) })).sort((a, b) => b.created_at.localeCompare(a.created_at)),

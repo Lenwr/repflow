@@ -94,17 +94,51 @@ export function subscribeToFeed(
     error: (error: Error) => void;
   },
 ) {
+  // Query public authors explicitly so a later rules rollout can deny broad reads.
+  const feeds = new Map<string, { posts: SocialPost[]; stop: () => void }>();
+  const publish = () => handlers.posts([...feeds.values()].flatMap(feed => feed.posts));
+  function watchAuthors(profiles: PublicProfile[]) {
+    const ids = profiles.map(p => p.id).sort();
+    const groups = new Map<string, string[]>();
+    for (let i = 0; i < ids.length; i += 10) {
+      const group = ids.slice(i, i + 10);
+      groups.set(JSON.stringify(group), group);
+    }
+    for (const [key, feed] of feeds) {
+      if (!groups.has(key)) {
+        feed.stop();
+        feeds.delete(key);
+      }
+    }
+    for (const [key, group] of groups) {
+      if (feeds.has(key)) continue;
+      const feed = { posts: [] as SocialPost[], stop: () => {} };
+      feeds.set(key, feed);
+      feed.stop = onSnapshot(
+        query(collection(firestore, "social_posts"), where("author_id", "in", group)),
+        snap => { feed.posts = docs<SocialPost>(snap); publish(); },
+        error => { feeds.delete(key); publish(); handlers.error(error); },
+      );
+    }
+    publish();
+  }
   const stops = [
-    onSnapshot(collection(firestore, "social_posts"),
-      snap => handlers.posts(docs<SocialPost>(snap)), handlers.error),
     onSnapshot(query(collection(firestore, "public_profiles"), where("enabled", "==", true)),
-      snap => handlers.profiles(docs<PublicProfile>(snap)), handlers.error),
+      snap => {
+        const profiles = docs<PublicProfile>(snap);
+        handlers.profiles(profiles);
+        watchAuthors(profiles);
+      }, error => { watchAuthors([]); handlers.error(error); }),
     onSnapshot(query(collection(firestore, "social_likes"), where("user_id", "==", uid)),
       snap => handlers.likes(new Map(snap.docs.map(d => [String(d.data().post_id), d.id]))), handlers.error),
     onSnapshot(query(collection(firestore, "social_follows"), where("follower_id", "==", uid)),
       snap => handlers.following(new Map(snap.docs.map(d => [String(d.data().following_id), d.id]))), handlers.error),
   ];
-  return () => stops.forEach(stop => stop());
+  return () => {
+    stops.forEach(stop => stop());
+    feeds.forEach(feed => feed.stop());
+    feeds.clear();
+  };
 }
 
 export async function createSocialPost(
@@ -138,6 +172,9 @@ export async function createSocialPost(
     ...(session ? { session } : {}),
     created_at: serverTimestamp(),
   });
+}
+export async function editSocialPost(postId: string, text: string) {
+  await updateDoc(doc(firestore, "social_posts", postId), { text });
 }
 export async function deleteSocialPost(postId: string) {
   await deleteDoc(doc(firestore, "social_posts", postId));
@@ -246,6 +283,13 @@ export async function saveWeeklyScore(
   score: Omit<WeeklyScore, "id" | "user_id" | "updated_at">,
 ) {
   const id = `${score.week_id}_${userId}`;
+  if (!score.enabled) {
+    const ref = doc(firestore, "weekly_scores", id);
+    await runTransaction(firestore, async tx => {
+      if ((await tx.get(ref)).exists()) tx.delete(ref);
+    });
+    return;
+  }
   await setDoc(
     doc(firestore, "weekly_scores", id),
     { ...score, user_id: userId, updated_at: serverTimestamp() },
@@ -257,6 +301,7 @@ export async function loadWeeklyScores(weekId: string) {
     query(
       collection(firestore, "weekly_scores"),
       where("week_id", "==", weekId),
+      where("enabled", "==", true),
     ),
   );
   return docs<WeeklyScore>(snapshot)

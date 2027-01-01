@@ -1,6 +1,7 @@
 import { Stories, Portrait } from "./SocialExtras";
 import { ArrowLeft, Grid3X3, Send, UserRound } from "lucide-react";
 import { MobileBack } from "./MobileBack";
+import { PostActions } from "./PostActions";
 import { useInbox } from "./Messaging";
 import { collection as socialCollection, onSnapshot as listenSocial, query as socialQuery, where as socialWhere } from "firebase/firestore";
 import { firestore as socialDb } from "./lib/firebase";
@@ -19,7 +20,6 @@ import {
   CalendarDays,
   Crown,
   Dumbbell,
-  Flag,
   Heart,
   ImagePlus,
   Medal,
@@ -41,6 +41,7 @@ import {
   blockUser,
   createSocialPost,
   deleteSocialPost,
+  editSocialPost,
   followUser,
   likePost,
   loadBlocks,
@@ -586,8 +587,9 @@ export function Community({
     else setTab("feed");
   }
   useEffect(()=>{window.scrollTo(0,0);},[tab,athlete,detail,editingProfile,compose]);
-  const myWeeklyRank =
-    weeklyScores.findIndex((score) => score.user_id === user?.uid) + 1;
+  const ranked = weeklyScores.filter(score =>
+    !blocks.has(score.user_id) && profiles.some(p => p.user_id === score.user_id && p.enabled));
+  const myWeeklyRank = ranked.findIndex(score => score.user_id === user?.uid) + 1;
   const nextLevel = !myWeeklyScore
     ? { name: "Argent", target: 500 }
     : myWeeklyScore.points < 500
@@ -969,6 +971,22 @@ export function Community({
                             {following.has(post.author_id) ? "Suivi" : "Suivre"}
                           </button>
                         )}
+                        <PostActions
+                          mine={post.author_id === user?.uid}
+                          text={post.text}
+                          share={() => sharePost(post)}
+                          report={() => report(post)}
+                          edit={async text => {
+                            await editSocialPost(post.id, text);
+                            notify("Publication modifiée");
+                          }}
+                          remove={async () => {
+                            await deleteSocialPost(post.id);
+                            if (detail === post.id) showDetail("");
+                            if (savedPosts.has(post.id)) toggleSavedPost(post.id);
+                            notify("Publication supprimée");
+                          }}
+                        />
                       </header>
                       {validSession(post.session) && (
                         <SessionPost
@@ -1025,14 +1043,18 @@ export function Community({
                       <footer>
                         <button
                           disabled={pendingLikes.has(post.id)}
+                          aria-label={likes.has(post.id) ? "Retirer mon J’aime" : "J’aime"}
+                          aria-pressed={likes.has(post.id)}
                           className={likes.has(post.id) ? "active" : ""}
                           onClick={() => void toggleLike(post.id)}
                         >
                           <Heart fill="currentColor" />
                           {likes.has(post.id) ? "Aimé" : "J’aime"} ·{" "}
-                          {post.like_count || 0}
+                          <span className="post-like-count">{post.like_count || 0}</span>
                         </button>
-                        <button onClick={() => void sharePost(post)}>
+                        <button aria-label="Partager" onClick={() => void sharePost(post).catch(error => {
+                          if (error?.name !== "AbortError") reportError(error);
+                        })}>
                           <Share2 />
                           Partager
                         </button>
@@ -1049,24 +1071,6 @@ export function Community({
                             ? "Enregistré"
                             : "Enregistrer"}
                         </button>
-                        {post.author_id === user?.uid ? (
-                          <button
-                            onClick={() =>
-                              void deleteSocialPost(post.id).then(refresh)
-                            }
-                          >
-                            <Ban />
-                            Supprimer
-                          </button>
-                        ) : (
-                          <button
-                            className="social-post-more"
-                            onClick={() => void report(post)}
-                          >
-                            <Flag />
-                            Signaler
-                          </button>
-                        )}
                       </footer>
                       {user && (
                         <Discussion
@@ -1247,7 +1251,7 @@ export function Community({
                 <small>MON RANG CETTE SEMAINE</small>
                 <h3>
                   {myWeeklyRank
-                    ? `${myWeeklyRank}e sur ${weeklyScores.length}`
+                  ? `${myWeeklyRank}e sur ${ranked.length}`
                     : "Pas encore classé"}
                 </h3>
                 <p>
@@ -1286,7 +1290,7 @@ export function Community({
                 </div>
                 <em>Récompense virtuelle</em>
               </header>
-              {weeklyScores.slice(0, 5).map((score, index) => (
+              {ranked.slice(0, 5).map((score, index) => (
                 <div
                   className={score.user_id === user?.uid ? "me" : ""}
                   key={score.id}
@@ -1307,7 +1311,7 @@ export function Community({
                   <em>{score.points} pts</em>
                 </div>
               ))}
-              {!weeklyScores.length && (
+              {!ranked.length && (
                 <p className="weekly-ranking-empty">
                   Terminez une séance pour inaugurer le classement.
                 </p>
