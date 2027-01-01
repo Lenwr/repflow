@@ -504,6 +504,7 @@ export function Community({
     if (id) await unfollowUser(id);
     else await followUser(user.uid, target);
   };
+  const lastTap = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
   const toggleLike = async (postId: string) => {
     if (!user || pendingLikes.has(postId)) return;
     setPendingLikes((v) => new Set(v).add(postId));
@@ -521,6 +522,34 @@ export function Community({
       });
     }
   };
+  function tapPost(event: React.PointerEvent<HTMLElement>, id: string) {
+    const previous = lastTap.current;
+    lastTap.current = null;
+    const target = event.target as Element;
+    if (!user || !event.isPrimary || event.button !== 0 ||
+        target.closest("button, a, input, textarea, video, summary") ||
+        !target.closest(".social-post-visual, .feed-session")) return;
+    const { clientX: x, clientY: y, timeStamp: time } = event;
+    if (!previous || previous.id !== id || time - previous.time > 320 ||
+        Math.hypot(x - previous.x, y - previous.y) > 36) {
+      lastTap.current = { id, time, x, y };
+      return;
+    }
+    if (!likes.has(id)) void toggleLike(id);
+    const heart = event.currentTarget.querySelector<HTMLElement>(".tap-heart");
+    if (!heart) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    heart.style.left = Math.max(40, Math.min(bounds.width - 40, x - bounds.left)) + "px";
+    heart.style.top = (y - bounds.top) + "px";
+    heart.getAnimations().forEach(animation => animation.cancel());
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    heart.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [
+      { opacity: 0, transform: "scale(.55)" },
+      { opacity: 1, transform: "scale(1.12)", offset: .24 },
+      { opacity: 1, transform: "scale(1)", offset: .68 },
+      { opacity: 0, transform: "scale(.94)" },
+    ], { duration: reduced ? 280 : 580, easing: "ease-out" });
+  }
   const block = async (target: string) => {
     if (
       !user ||
@@ -966,6 +995,8 @@ export function Community({
                     <article
                       className={`social-post social-post-${post.kind}`}
                       key={post.id}
+                      onPointerUp={event => tapPost(event, post.id)}
+                      onPointerCancel={() => { lastTap.current = null; }}
                     >
                       <header>
                         {post.author_avatar ? (
@@ -989,6 +1020,7 @@ export function Community({
                         {post.author_id !== user?.uid && (
                           <button
                             className="social-follow-button"
+                            aria-pressed={following.has(post.author_id)}
                             onClick={() => void toggleFollow(post.author_id).catch(reportError)}
                           >
                             {following.has(post.author_id) ? "Suivi" : "Suivre"}
@@ -1052,6 +1084,7 @@ export function Community({
                           </div>
                         </div>
                       )}
+                      <span className="tap-heart" aria-hidden="true"><Heart fill="currentColor" /></span>
                       <div className="post-summary">
                       <PostCaption author={post.author_name} text={post.text} />
                       <div className="social-post-badges">
@@ -1183,7 +1216,7 @@ export function Community({
                         {person.sport} · {person.level}
                       </small>
                     </p>
-                    <button onClick={() => void toggleFollow(person.user_id).catch(reportError)}>
+                    <button className="social-follow-button" aria-pressed={following.has(person.user_id)} onClick={() => void toggleFollow(person.user_id).catch(reportError)}>
                       {following.has(person.user_id) ? "Suivi" : "Suivre"}
                     </button>
                   </div>

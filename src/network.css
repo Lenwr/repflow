@@ -857,3 +857,74 @@ main.rf-network {
   }
   .post-summary .feed-discussion > div { grid-column: 1 / -1; min-width: 0; }
 }
+
+.rf-network .page button.social-follow-button {
+  background: #dff56d !important;
+  color: #142218 !important;
+  font-size: 13px !important;
+}
+.rf-network .page button.social-follow-button[aria-pressed="true"] {
+  background: #28443a !important;
+  color: #f3fff8 !important;
+  box-shadow: inset 0 0 0 1px #699986;
+}
+.rf-network .challenges-page :is(.weekly-my-rank, .weekly-top-five, .challenge-ranking) {
+  background: #18251f;
+  color: #f4f8f6;
+  border-color: #394b44;
+}
+.rf-network .challenges-page :is(.weekly-top-five > footer, .rank-next-level, .challenge-ranking > div.me, .weekly-top-five > div.me) {
+  background: #243b32;
+  color: #effff5;
+}
+.rf-network .page .challenges-page :is(p, small, .challenge-progress-label span, .rank-next-level span, .challenge-leave, .weekly-ranking-empty, .challenge-privacy) {
+  color: #c4d4cc;
+}
+.rf-network .challenges-page :is(.weekly-ranking-overview small, .weekly-top-five > footer, .weekly-ranking-empty, .rank-next-level span, .challenge-privacy) {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.rf-network .page .challenges-page :is(.weekly-top-five p b, .weekly-top-five > div > em, .challenge-leave) {
+  font-size: 14px;
+  color: #f4f8f6;
+}
+.rf-network .page .challenges-page :is(.challenge-ranking strong, .weekly-my-rank p b, .rank-next-level b, .challenge-intro .eyebrow) {
+  color: #dff56d;
+}
+.rf-network .challenges-page .weekly-top-five > header > em {
+  color: #e2f693; background: #30402a; font-size: 11px;
+}
+.rf-network .challenges-page .weekly-top-five .avatar {
+  background-color: #31493f; color: #f4f8f6; font-size: 12px;
+}
+.rf-network .challenges-page .challenge-progress { background: #364942; }
+.rf-network .challenges-page .challenge-ranking > div { border-color: #394b44; }
+.social-post { position: relative; }
+.social-post :is(.social-post-visual, .feed-session) { touch-action: manipulation; }
+.social-post .tap-heart {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  margin: -35px;
+  color: #fff;
+  filter: drop-shadow(0 3px 8px #0007);
+}
+.social-post .tap-heart svg { display: block; width: 70px; height: 70px; }
+@media (prefers-reduced-motion: no-preference) {
+  .page :is(.social-layout, .discover-members, .challenges-page, .feed-discussion > div, .nutrition-date) {
+    animation: section-arrive 210ms cubic-bezier(.22,1,.36,1);
+  }
+  :is(.mobile-nav, .nutrition-tabs, .social-tabs, .feed-modes, .session-tabs) button {
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+  }
+  :is(.mobile-nav, .nutrition-tabs, .social-tabs, .feed-modes, .session-tabs) button:active {
+    transform: scale(.96);
+  }
+  .mobile-nav button svg { transition: transform 200ms var(--motion-ease); }
+  .mobile-nav button.nav-active svg { transform: translateY(-2px); }
+}
+@keyframes section-arrive {
+  from { opacity: .6; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
