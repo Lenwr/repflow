@@ -625,6 +625,14 @@ export function Nutrition({
           <Utensils />
           Journal
         </button>
+        <button type="button" className="scan-shortcut" aria-label="Scanner un code-barres"
+          onClick={() => {
+            setNutritionTab("journal");
+            setMeal(suggestedMeal());
+            openScanner();
+          }}>
+          <Camera /> Scanner
+        </button>
         <button
           className={nutritionTab === "recipes" ? "active" : ""}
           onClick={() => setNutritionTab("recipes")}

@@ -12,7 +12,7 @@ import {
   type FeedMode,
 } from "./lib/feed";
 import { SessionPost, Discussion } from "./FeedWidgets";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Ban,
   Award,
@@ -151,6 +151,29 @@ const challenges = [
     icon: TimerReset,
   },
 ] as const;
+function PostCaption({ author, text }: { author: string; text: string }) {
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const node = paragraph.current;
+    if (!node || expanded) return;
+    const measure = () => setLong(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [author, text, expanded]);
+  return (
+    <div className="social-post-content">
+      <p ref={paragraph} className={expanded ? "" : "preview"}><b>{author}</b>{" "}{text}</p>
+      {long && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "moins" : "plus"}
+      </button>}
+    </div>
+  );
+}
+
 export function Community({
   draft,
   clearDraft,
@@ -1029,10 +1052,8 @@ export function Community({
                           </div>
                         </div>
                       )}
-                      <div className="social-post-content">
-                        <b>{post.author_name}</b>
-                        <p>{post.text}</p>
-                      </div>
+                      <div className="post-summary">
+                      <PostCaption author={post.author_name} text={post.text} />
                       <div className="social-post-badges">
                         <span>
                           <Dumbbell />
@@ -1049,17 +1070,19 @@ export function Community({
                           onClick={() => void toggleLike(post.id)}
                         >
                           <Heart fill="currentColor" />
-                          {likes.has(post.id) ? "Aimé" : "J’aime"} ·{" "}
+                          <span className="action-label">{likes.has(post.id) ? "Aimé" : "J’aime"}</span>
                           <span className="post-like-count">{post.like_count || 0}</span>
                         </button>
                         <button aria-label="Partager" onClick={() => void sharePost(post).catch(error => {
                           if (error?.name !== "AbortError") reportError(error);
                         })}>
                           <Share2 />
-                          Partager
+                          <span className="action-label">Partager</span>
                         </button>
                         <button
                           className={savedPosts.has(post.id) ? "saved" : ""}
+                          aria-label={savedPosts.has(post.id) ? "Retirer des enregistrements" : "Enregistrer"}
+                          aria-pressed={savedPosts.has(post.id)}
                           onClick={() => toggleSavedPost(post.id)}
                         >
                           <Bookmark
@@ -1067,9 +1090,9 @@ export function Community({
                               savedPosts.has(post.id) ? "currentColor" : "none"
                             }
                           />
-                          {savedPosts.has(post.id)
+                          <span className="action-label">{savedPosts.has(post.id)
                             ? "Enregistré"
-                            : "Enregistrer"}
+                            : "Enregistrer"}</span>
                         </button>
                       </footer>
                       {user && (
@@ -1082,6 +1105,7 @@ export function Community({
                           blocks={blocks}
                         />
                       )}
+                      </div>
                     </article>
                   );
                 })

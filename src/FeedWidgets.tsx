@@ -179,10 +179,10 @@ export function Discussion({
   }
   return (
     <div className="feed-discussion">
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button aria-label={open ? "Masquer les commentaires" : "Commentaires"} aria-expanded={open} onClick={() => setOpen(!open)}>
         <MessageCircle size={17} />
-        {open ? "Masquer les commentaires" : "Commentaires"}{" "}
-        {state === "ready" && "(" + visible.length + ")"}
+        <span className="action-label">{open ? "Masquer les commentaires" : "Commentaires"}</span>
+        {state === "ready" && visible.length}
       </button>
       {open && (
         <div>

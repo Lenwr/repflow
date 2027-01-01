@@ -815,3 +815,45 @@ main.rf-network {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+.nutrition-page .nutrition-tabs { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.nutrition-page .nutrition-tabs button { padding: 0 2px; gap: 4px; font-size: 13px; }
+.nutrition-page .nutrition-tabs .scan-shortcut { color: white; background: #18433a; }
+@media (max-width: 380px) {
+  .nutrition-page .nutrition-tabs button { flex-direction: column; gap: 1px; min-height: 52px; }
+}
+.social-post .post-summary .social-post-content {
+  display: block; padding: 4px 14px 10px; overflow-wrap: anywhere;
+}
+.post-summary .social-post-content p.preview {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.post-summary .social-post-content button {
+  color: var(--muted); background: transparent; border: 0;
+  font: inherit; padding: 2px 12px 2px 0; min-height: 28px;
+}
+@media (max-width: 800px) {
+  .social-post .post-summary {
+    display: grid; grid-template-columns: auto auto auto 1fr;
+    align-items: center; padding: 0 12px 8px; gap: 0 8px;
+  }
+  .social-post .post-summary :is(footer,.feed-discussion) { display: contents; }
+  .social-post .post-summary :is(.action-label,.social-post-badges) { display: none; }
+  .social-post .post-summary :is(footer,.feed-discussion) > button {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; min-width: 44px; min-height: 44px; font-size: 14px;
+    gap: 5px; background: transparent; border: 0; grid-row: 1;
+  }
+  .social-post .post-summary :is(footer,.feed-discussion) > button svg { width: 22px; height: 22px; }
+  .post-summary footer button:first-child { grid-column: 1; }
+  .post-summary .feed-discussion > button { grid-column: 2; }
+  .post-summary footer button:nth-child(2) { grid-column: 3; }
+  .post-summary footer button:last-child { grid-column: 4; justify-self: end; }
+  .social-post .post-summary .social-post-content {
+    grid-column: 1 / -1; grid-row: 2; padding: 0; min-width: 0; font-size: 14px;
+  }
+  .rf-network .page .social-post .post-summary .social-post-content p,
+  .social-post .post-summary .social-post-content p {
+    margin: 0; font-size: 14px; line-height: 1.32;
+  }
+  .post-summary .feed-discussion > div { grid-column: 1 / -1; min-width: 0; }
+}
