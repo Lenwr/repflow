@@ -4197,6 +4197,56 @@ function TrainingAcademy() {
 }
 
 function MovementGuide() {
+  const [selectedExercise, setSelectedExercise] =
+    useState<VideoExercise | null>(null);
+  const guide = useRef<HTMLDivElement>(null);
+  const [pull, setPull] = useState("");
+  const [attempt, retry] = useState(0);
+  const refresh = () => retry(n => n + 1);
+  useEffect(() => {
+    const root = guide.current;
+    if (!root || selectedExercise) return;
+    let start: Touch | undefined;
+    let armed = false;
+    const cancel = () => {
+      start = undefined;
+      armed = false;
+      setPull("");
+    };
+    const begin = (e: TouchEvent) => {
+      cancel();
+      if (e.touches.length !== 1 || window.scrollY > 0) return;
+      const target = e.target as HTMLElement;
+      if (target.closest("input,select,textarea,video,[role=dialog]")) return;
+      for (let node: HTMLElement | null = target; node; node = node.parentElement)
+        if (node.scrollTop > 0) return;
+      start = e.touches[0];
+    };
+    const move = (e: TouchEvent) => {
+      if (!start) return;
+      if (e.touches.length !== 1) return cancel();
+      const dy = e.touches[0].clientY - start.clientY;
+      const dx = Math.abs(e.touches[0].clientX - start.clientX);
+      if (dy < 0 || (dx > 10 && dx > dy)) return cancel();
+      if (e.cancelable) e.preventDefault();
+      armed = dy >= 75;
+      setPull(armed ? "Relâchez pour actualiser" : "Tirez pour actualiser");
+    };
+    const end = () => {
+      if (armed) retry(n => n + 1);
+      cancel();
+    };
+    root.addEventListener("touchstart", begin, { passive: true });
+    root.addEventListener("touchmove", move, { passive: false });
+    root.addEventListener("touchend", end);
+    root.addEventListener("touchcancel", cancel);
+    return () => {
+      root.removeEventListener("touchstart", begin);
+      root.removeEventListener("touchmove", move);
+      root.removeEventListener("touchend", end);
+      root.removeEventListener("touchcancel", cancel);
+    };
+  }, [selectedExercise]);
   const [catalog, setCatalog] = useState<VideoExercise[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<
     "loading" | "ready" | "error"
@@ -4205,25 +4255,28 @@ function MovementGuide() {
   const [filters,setFilters]=useState<Record<string,string>>({});
   const [disciplineFilter, setDisciplineFilter] = useState<GuideDiscipline | null>(null);
   const [catalogPage, setCatalogPage] = useState(1);
-  const [selectedExercise, setSelectedExercise] =
-    useState<VideoExercise | null>(null);
   const catalogRef = useRef<HTMLElement | null>(null);
-  const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setCatalogStatus("loading");
-    loadVideoCatalog(controller.signal)
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setCatalogStatus("error");
+    }, 20000);
+    loadVideoCatalog(controller.signal, attempt > 0)
       .then((items) => {
+        if (controller.signal.aborted) return;
         setCatalog(items);
         setCatalogStatus("ready");
       })
-      .catch((error) => {
-        if (error instanceof DOMException && error.name === "AbortError")
-          return;
-        setCatalog([]);
-        setCatalogStatus("error");
-      });
-    return () => controller.abort();
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalogStatus("error");
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [attempt]);
   const videoExercises = catalog;
   const facets = useMemo(()=>{
@@ -4296,7 +4349,8 @@ function MovementGuide() {
   };
   const hasActiveFilters = Boolean(search || Object.values(filters).some(Boolean) || disciplineFilter);
   return (
-    <div className="page tools-page">
+    <div className="page tools-page" ref={guide}>
+      {pull && <div className="guide-pull" role="status">{pull}</div>}
       <PageTitle
         eyebrow="BIBLIOTHÈQUE"
         title="Guide des mouvements"
@@ -4345,9 +4399,9 @@ function MovementGuide() {
             </span>
             <h2>Exercices</h2>
           </div>
-          <span className="count-pill">
-            {filtered.length} résultat{filtered.length > 1 ? "s" : ""}
-          </span>
+          {catalogStatus === "ready" ?
+            <span className="count-pill">{filtered.length} résultat{filtered.length > 1 ? "s" : ""}</span> :
+            <button type="button" className="secondary" onClick={refresh}>Réessayer</button>}
         </div>
         <div className="catalog-toolbar">
           <label className="guide-search-label">
@@ -4396,9 +4450,10 @@ function MovementGuide() {
           )}
         </div>
         {(catalogStatus === "loading") && (
-          <div className="guide-loading" role="status">
+          <div className="guide-loading" role="status" key={attempt}>
             <span />
-            Chargement des exercices…
+            {attempt ? "Actualisation des exercices…" : "Chargement des exercices…"}
+            <button type="button" className="secondary" onClick={refresh}>Réessayer</button>
           </div>
         )}
         {(catalogStatus === "error") && (

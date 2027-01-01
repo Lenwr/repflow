@@ -126,8 +126,10 @@ const bySlug: Record<string, { name?: string; ids: string[] }> = matches;
 let cached: VideoExercise[] | undefined;
 export async function loadVideoCatalog(
   signal: AbortSignal,
+  refresh = false,
 ): Promise<VideoExercise[]> {
-  if (cached) return cached;
+  if (cached && !refresh) return cached;
+  if (refresh) localCatalog = undefined;
   const raw: RecordMK[] = JSON.parse(
     await (await readMoveKit("movekit/catalog.json", signal)).text(),
   );
