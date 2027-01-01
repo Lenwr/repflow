@@ -414,6 +414,25 @@ service cloud.firestore {
       return unblocked(a,b) && (coachPair(a,b) || coachPair(b,a)
         || accepted(a,b) || accepted(b,a));
     }
+    match /social_stories/{uid} {
+      allow get: if isSelf(uid) || (signedIn() && unblocked(request.auth.uid, uid)
+        && discoverable(uid) && (resource == null ||
+          resource.data.at + duration.value(24, 'h') > request.time));
+      allow create, update: if isSelf(uid) && discoverable(uid)
+        && request.resource.data.keys().hasOnly(['at','text','photo'])
+        && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() <= 240
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 650000
+        && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'))
+        && (request.resource.data.text.size() > 0 || request.resource.data.photo.size() > 0);
+      allow delete: if isSelf(uid);
+    }
+    match /chat_presence/{uid} {
+      allow get: if isSelf(uid) || (signedIn() && canChat(request.auth.uid, uid));
+      allow create, update: if isSelf(uid) && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+      allow delete: if isSelf(uid);
+    }
     match /chat_requests/{pair} {
       allow read: if signedIn() && request.auth.uid in resource.data.participants;
       allow create: if signedIn()

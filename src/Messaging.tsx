@@ -1,3 +1,4 @@
+import { useChatPresence } from "./SocialExtras";
 import { MobileBack } from "./MobileBack";
 import {
   createContext,
@@ -600,6 +601,7 @@ const clock = (m: Message) =>
     .toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) ?? "…";
 const summary = (m: Message) =>
   m.body ||
+  (m.attachment?.type === "audio" ? "Message vocal" : "") ||
   m.attachment?.name ||
   (validSession(m.session) ? m.session.title : "Séance");
 function Face({ person: p }: { person: Person }) {
@@ -739,6 +741,8 @@ export function Messenger({
         Number(!!b.direct) - Number(!!a.direct) ||
         a.name.localeCompare(b.name),
     );
+  const presence = useChatPresence(uid,[...people.values()].filter(p=>p.id!==uid && !inbox.blocked.has(p.id) && (p.direct || requests.get(p.id)?.status==="accepted")).map(p=>p.id));
+  const online = rows.filter(p => presence.online(p.id));
   const person = people.get(id);
   return (
     <div className={"page dm " + (id ? "dm-open" : "")}>
@@ -766,6 +770,16 @@ export function Messenger({
               onChange={(e) => find(e.target.value)}
             />
           </label>
+          {!search && filter === "Discussions" && online.length > 0 && (
+            <div className="rf-stories" aria-label="Contacts en ligne">
+              {online.map(p => (
+                <button key={p.id} onClick={() => select(p.id)}>
+                  <span className="rf-face"><Face person={p}/><i/></span>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="dm-tabs">
             {[
               "Discussions",
@@ -781,11 +795,14 @@ export function Messenger({
                   find("");
                 }}
               >
-                {t}
+                {t==="Demandes"?"Invitations":t}
                 {t === "Demandes" && count ? " " + count : ""}
               </button>
             ))}
           </div>
+          <button className="rf-presence" aria-pressed={presence.enabled} onClick={presence.change}>
+            <i/> {presence.enabled?"En ligne · visible par mes contacts":"Afficher ma présence à mes contacts"}
+          </button>
           {inbox.error && <p role="alert">{inbox.error}</p>}
           {rows.map((p) => {
             const m = latest.get(p.id),
@@ -793,11 +810,11 @@ export function Messenger({
             return (
               <button
                 key={p.id}
-                className="dm-contact"
+                className="dm-contact" data-unread={n>0}
                 aria-current={p.id === id}
                 onClick={() => select(p.id)}
               >
-                <Face person={p} />
+                <span className="rf-face"><Face person={p} />{presence.online(p.id)&&<i aria-label="En ligne"/>}</span>
                 <span>
                   <b>{p.name}</b>
                   <small>
@@ -850,7 +867,7 @@ export function Messenger({
                   <Face person={person} />
                   <span>
                     <b>{person.name}</b>
-                    <small>{person.tag}</small>
+                    <small>{presence.online(id)?"En ligne":person.tag}</small>
                   </span>
                   {!inbox.blocked.has(id) && (
                     <button

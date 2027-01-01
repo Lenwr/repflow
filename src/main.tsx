@@ -17,6 +17,7 @@ import './session-tabs.css'
 import './motion.css'
 import './session-composer.css'
 import './simple-layout.css'
+import './network.css'
 
 if (Capacitor.isNativePlatform()) {
   document.documentElement.classList.add('native-app')

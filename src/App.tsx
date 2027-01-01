@@ -5,6 +5,7 @@ import {useId} from "react";
 import { createPortal } from "react-dom";
 import { ExerciseImage, ExerciseVideo } from "./ExerciseMedia";
 import { useMobileBack } from "./lib/useMobileBack";
+import { accountError } from "./lib/accountError";
 import { MobileBack, PageBack } from "./MobileBack";
 import { RpeTarget, RpeScale, RpeHistory } from "./Rpe";
 import { validRpe, exerciseRatings, type ExerciseRating } from "./lib/rpe";
@@ -408,11 +409,7 @@ function App() {
           { merge: true },
         );
       } catch (error) {
-        notify(
-          error instanceof Error
-            ? error.message
-            : "Impossible d’enregistrer votre choix.",
-        );
+        notify(accountError(error, "Impossible d’enregistrer votre choix. Réessayez dans un instant."));
         return;
       }
     }
@@ -894,7 +891,7 @@ function App() {
         </button>
       </aside>
       <PageBack.Provider value={primary ? null : goBack}>
-      <main className={screen === "messages" ? "messages-screen" : undefined}>
+      <main className={screen === "messages" ? "messages-screen rf-network" : screen === "social" ? "rf-network" : undefined}>
         <header className="topbar">
           <button
             className="mobile-menu-button"
@@ -1059,7 +1056,7 @@ function App() {
             initialRecipient={messageRecipient}
           />
         ) : screen === "social" ? (
-          <Community draft={feedDraft} clearDraft={()=>setFeedDraft(undefined)}/>
+          <Community messages={()=>setScreen("messages")} draft={feedDraft} clearDraft={()=>setFeedDraft(undefined)}/>
         ) : role === "coach" ? (
           screen === "profile" ? (
             <Profile
@@ -1493,6 +1490,7 @@ function AuthScreen({ onDemo,beginRegistration }: { onDemo: () => void;beginRegi
     setBusy(true);
     setMessage("");
     const finishRegistration = signup ? beginRegistration() : undefined;
+    let created = false;
     try {
       const {
         createUserWithEmailAndPassword,
@@ -1500,23 +1498,31 @@ function AuthScreen({ onDemo,beginRegistration }: { onDemo: () => void;beginRegi
         updateProfile,
       } = await import("firebase/auth");
       const credential = signup
-        ? await createUserWithEmailAndPassword(firebaseAuth, email, password)
-        : await signInWithEmailAndPassword(firebaseAuth, email, password);
+        ? await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password)
+        : await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
       if (signup) {
+        created = true;
         void sendConfirmation(credential.user);
-        await updateProfile(credential.user, { displayName: name });
+        const displayName = name.trim();
         await setDoc(doc(firestore, "profiles", credential.user.uid), {
-          display_name: name,
+          display_name: displayName,
           setup_status: "new",
           role,
-          email,
+          email: email.trim(),
           created_at: serverTimestamp(),
         });
+        await updateProfile(credential.user, { displayName }).catch(() =>
+          showToast("Compte créé. Vérifiez votre nom dans Profil."),
+        );
       }
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Authentification impossible.",
-      );
+      if (created) {
+        showToast("Compte créé. Sélectionnez votre rôle pour terminer votre inscription.");
+      } else {
+        setMessage(accountError(error, signup
+          ? "Inscription impossible pour le moment. Réessayez dans un instant."
+          : "Connexion impossible pour le moment. Réessayez dans un instant."));
+      }
     } finally {
       finishRegistration?.();
       setBusy(false);
@@ -1597,7 +1603,7 @@ function AuthScreen({ onDemo,beginRegistration }: { onDemo: () => void;beginRegi
               placeholder="6 caractères minimum"
             />
           {signup && <small>Vous recevrez un lien par e-mail pour confirmer votre adresse.</small>}
-          {message && <div className="auth-message">{message}</div>}
+          {message && <div role="alert" className="auth-message">{message}</div>}
           <button disabled={busy} className="primary wide" type="submit">
             {busy
               ? "Veuillez patienter…"

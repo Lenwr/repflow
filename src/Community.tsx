@@ -1,3 +1,5 @@
+import { Stories, Portrait } from "./SocialExtras";
+import { ArrowLeft, Grid3X3, Send, UserRound } from "lucide-react";
 import { MobileBack } from "./MobileBack";
 import { useInbox } from "./Messaging";
 import { collection as socialCollection, onSnapshot as listenSocial, query as socialQuery, where as socialWhere } from "firebase/firestore";
@@ -151,11 +153,16 @@ const challenges = [
 export function Community({
   draft,
   clearDraft,
+  messages,
 }: {
   draft?: SharedSession;
   clearDraft: () => void;
+  messages: () => void;
 }) {
   const inbox = useInbox();
+  const [athlete, showAthlete] = useState("");
+  const [detail, showDetail] = useState("");
+  const [compose, setCompose] = useState(Boolean(draft));
   const [audience,setAudience] = useState("Tous");
   const [fans,setFans] = useState(new Set<string>());
   useEffect(()=>{
@@ -443,6 +450,7 @@ export function Community({
         draft,
       );
       clearDraft();
+      setCompose(false);
       setMode("Pour toi");
       setSportFilter("Tous");
       setPostText("");
@@ -561,6 +569,23 @@ export function Community({
       reportError(error);
     }
   };
+  const own = !!athlete && athlete === user?.uid;
+  const person = own ? profile : profiles.find(p=>p.user_id===athlete && !blocks.has(athlete));
+  const grid = posts.filter(p=>p.author_id===athlete).sort((a,b)=>
+    (b.created_at?.toDate?.().getTime()||0)-(a.created_at?.toDate?.().getTime()||0));
+  const list = (label:string) => {
+    setAudience(label); setQuery(""); showAthlete(""); setTab("discover");
+  };
+  const nested = !!(detail || athlete || editingProfile || compose || tab !== "feed");
+  function back() {
+    if (editingProfile) setEditingProfile(false);
+    else if (detail) showDetail("");
+    else if (athlete) showAthlete("");
+    else if (tab!=="feed") setTab("feed");
+    else if (compose) setCompose(false);
+    else setTab("feed");
+  }
+  useEffect(()=>{window.scrollTo(0,0);},[tab,athlete,detail,editingProfile,compose]);
   const myWeeklyRank =
     weeklyScores.findIndex((score) => score.user_id === user?.uid) + 1;
   const nextLevel = !myWeeklyScore
@@ -573,29 +598,14 @@ export function Community({
           ? { name: "Platine", target: 1800 }
           : null;
   return (
-    <div className="page social-page">
-      <div className="social-heading">
-        <div>
-          <span className="eyebrow">COMMUNAUTÉ REPFLOW</span>
-          <h1><MobileBack />Ensemble, on progresse.</h1>
-          <p>
-            Découvrez des sportifs, partagez vos réussites et gardez le contrôle
-            de vos données.
-          </p>
-        </div>
-        <div className="social-heading-actions">
-          <button className="primary" onClick={() => setTab("discover")}>
-            <Search /> Découvrir des sportifs
-          </button>
-          <button
-            className="secondary"
-            onClick={() => setEditingProfile((v) => !v)}
-          >
-            <ShieldCheck /> Profil public
-          </button>
-        </div>
-      </div>
-      {(!profile?.enabled || editingProfile) && (
+    <div className={"page social-page"+(detail?" rf-detail":"")}>
+      <header className="rf-header">
+        {nested ? <button data-repflow-back aria-label="Retour" onClick={back}><ArrowLeft/></button> : <MobileBack/>}
+        <h1>{editingProfile?"Modifier le profil":detail?"Publication":athlete?person?.display_name || "Profil":tab==="discover"?"Sportifs":tab==="challenges"?"Défis":"Communauté"}</h1>
+        {!nested && <button aria-label="Publier" onClick={()=>profile?.enabled?setCompose(true):setEditingProfile(true)}><Plus/></button>}
+        <button aria-label="Messages" onClick={messages}><Send size={21}/>{inbox.unread.length>0&&<i/>}</button>
+      </header>
+      {(editingProfile || (!loading && !profile?.enabled && !athlete && tab==="feed")) && (
         <section className="public-profile-editor">
           <div>
             <h2>
@@ -686,7 +696,8 @@ export function Community({
           </button>
         </section>
       )}
-      <nav className="social-tabs">
+      {!athlete && !editingProfile && <nav className="social-tabs">
+
         <button
           className={tab === "feed" ? "active" : ""}
           onClick={() => setTab("feed")}
@@ -696,7 +707,7 @@ export function Community({
         </button>
         <button
           className={tab === "discover" ? "active" : ""}
-          onClick={() => setTab("discover")}
+          onClick={() => list("Tous")}
         >
           <UsersRound />
           Découvrir
@@ -708,9 +719,44 @@ export function Community({
           <Trophy />
           Défis
         </button>
-      </nav>
-      {tab === "feed" && (
+        <button onClick={()=>profile?.enabled ? showAthlete(profile.user_id) : setEditingProfile(true)}><UserRound/>Profil</button>
+      </nav>}
+      {athlete && !detail && !editingProfile && (person?.enabled ?
+        <section className="rf-profile">
+          <div className="rf-stats">
+            <Portrait person={person}/>
+            <span><b>{grid.length}</b>Publications</span>
+            {own && <>
+              <button onClick={()=>list("Abonnés")}><b>{fans.size}</b>Abonnés</button>
+              <button onClick={()=>list("Abonnements")}><b>{following.size}</b>Abonnements</button>
+            </>}
+          </div>
+          <strong>{person.sport} · {person.level}</strong>
+          <p>{person.bio || person.goal}</p>
+          <div className="rf-actions">
+            {own ? <>
+              <button onClick={()=>setEditingProfile(true)}>Modifier le profil</button>
+              <button onClick={async()=>{
+                const text="Retrouve "+person.display_name+" sur Repflow · "+person.sport;
+                try {if(navigator.share) await navigator.share({text});
+                else {await navigator.clipboard.writeText(text);notify("Profil copié");}}
+                catch(e){if((e as Error).name!=="AbortError")reportError(e);}
+              }}>Partager le profil</button>
+            </> : <>
+              <button onClick={()=>void toggleFollow(athlete).catch(reportError)}>{following.has(athlete)?"Ne plus suivre":"Suivre"}</button>
+              <button onClick={()=>inbox.open(athlete)}>Message</button>
+            </>}
+          </div>
+          <h2><Grid3X3 size={18}/> Publications</h2>
+          <div className="rf-grid">{grid.map(p=><button key={p.id} onClick={()=>showDetail(p.id)}>
+            {p.image_url?<img src={p.image_url} alt={p.text} loading="lazy"/>:<><small>{kindLabels[p.kind]}</small><span>{p.text}</span></>}
+          </button>)}</div>
+          {!grid.length && <p>Aucune publication pour le moment.</p>}
+        </section> : <p>Profil indisponible.</p>)}
+      {!editingProfile && (detail || (!athlete && tab === "feed")) && (
+
         <>
+          {!detail && profile?.enabled && <Stories key={profile.user_id} me={profile} contacts={profiles.filter(p=>following.has(p.user_id)&&!blocks.has(p.user_id)&&p.user_id!==profile.user_id)}/>}
           <div
             className="social-mobile-sports"
             aria-label="Filtrer par discipline"
@@ -786,7 +832,7 @@ export function Community({
                 <p>Chargement du fil…</p>
               ) : failed ? (
                 <p>Chargement impossible. Actualisez la page.</p>
-              ) : profile?.enabled ? (
+              ) : profile?.enabled ? (!detail && compose &&
                 <section className="post-composer">
                   <div className="avatar">
                     {user?.photoURL || profile.avatar_url ? (
@@ -885,8 +931,8 @@ export function Community({
                   </button>
                 </section>
               )}
-              {loading || failed ? null : visiblePosts.length ? (
-                visiblePosts.map((post) => {
+              {loading || failed ? null : (detail ? person?.enabled && grid.some(p=>p.id===detail) : visiblePosts.length) ? (
+                (detail ? grid.filter(p=>p.id===detail) : visiblePosts).map((post) => {
                   const PostIcon = kindIcons[post.kind];
                   const authorProfile = profiles.find(
                     (item) => item.user_id === post.author_id,
@@ -909,7 +955,7 @@ export function Community({
                           </span>
                         )}
                         <div>
-                          <b>{post.author_name}</b>
+                          <button className="rf-author" onClick={()=>{showDetail("");showAthlete(post.author_id);}}>{authorProfile?.display_name || post.author_name}</button>
                           <small>
                             {authorProfile?.sport || "Membre Repflow"} ·{" "}
                             {postDate(post)}
@@ -1119,7 +1165,7 @@ export function Community({
           </div>
         </>
       )}
-      {tab === "discover" && (
+      {!athlete && !editingProfile && tab === "discover" && (
         <section className="discover-members">
           <div className="discover-search">
             <Search />
@@ -1147,7 +1193,7 @@ export function Community({
                     {person.display_name.slice(0, 2).toUpperCase()}
                   </span>
                 )}
-                <h3>{person.display_name}</h3>
+                <h3><button className="rf-author" onClick={()=>showAthlete(person.user_id)}>{person.display_name}</button></h3>
                 <small>
                   {person.sport} · {person.level}
                 </small>
@@ -1177,7 +1223,7 @@ export function Community({
           </div>
         </section>
       )}
-      {tab === "challenges" && (
+      {!athlete && !editingProfile && tab === "challenges" && (
         <section className="challenges-page">
           <div className="challenge-intro">
             <div>

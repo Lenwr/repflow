@@ -1,13 +1,16 @@
 import { toast } from 'react-toastify';
+import { accountError } from './accountError';
 
 export const notify = (message: string) => { toast(message); };
 export function reportError(error: unknown) {
   const code = (error as { code?: string })?.code;
   const name = (error as { name?: string })?.name;
   toast.error(name === 'NotAllowedError' || name === 'PermissionDeniedError'
-    ? 'Caméra ou micro refusé dans les autorisations Android de Repflow.'
+    ? 'Vérifiez les autorisations de la caméra et du micro pour Repflow.'
     : code === 'permission-denied'
     ? 'Accès refusé par votre profil ou votre relation coach-client. Reconnectez-vous puis réessayez.'
+    : name === "FirebaseError" || code?.startsWith("auth/") || (error instanceof Error && /firebase/i.test(error.message))
+    ? accountError(error, "Impossible de terminer cette action. Réessayez dans un instant.")
     : error instanceof Error ? error.message : 'Impossible de terminer cette action. Réessayez.');
 }
 
