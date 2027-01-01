@@ -142,7 +142,6 @@ export function Discussion({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const path = ["social_posts", postId, "comments"] as const;
   useEffect(() => {
-    if (!open) return;
     setState("loading");
     return onSnapshot(
       query(collection(firestore, ...path), orderBy("created_at")),
@@ -152,7 +151,7 @@ export function Discussion({
       },
       () => setState("error"),
     );
-  }, [open, postId]);
+  }, [postId]);
   const people = new Map(
     profiles
       .filter((p) => p.enabled && !blocks.has(p.user_id))
@@ -183,7 +182,7 @@ export function Discussion({
       <button aria-expanded={open} onClick={() => setOpen(!open)}>
         <MessageCircle size={17} />
         {open ? "Masquer les commentaires" : "Commentaires"}{" "}
-        {open && state === "ready" && "(" + visible.length + ")"}
+        {state === "ready" && "(" + visible.length + ")"}
       </button>
       {open && (
         <div>

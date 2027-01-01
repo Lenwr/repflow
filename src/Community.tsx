@@ -1,3 +1,4 @@
+import { MobileBack } from "./MobileBack";
 import { useInbox } from "./Messaging";
 import { collection as socialCollection, onSnapshot as listenSocial, query as socialQuery, where as socialWhere } from "firebase/firestore";
 import { firestore as socialDb } from "./lib/firebase";
@@ -41,11 +42,8 @@ import {
   followUser,
   likePost,
   loadBlocks,
-  loadFollowing,
-  loadPostLikes,
+  subscribeToFeed,
   loadPublicProfile,
-  loadPublicProfiles,
-  loadSocialPosts,
   loadWeeklyScores,
   joinChallenge,
   leaveChallenge,
@@ -205,34 +203,32 @@ export function Community({
     avatar_url: user?.photoURL || "",
     enabled: true,
   });
+  useEffect(() => {
+    if (!user) return;
+    return subscribeToFeed(user.uid, {
+      posts: setPosts,
+      profiles: setProfiles,
+      likes: setLikes,
+      following: setFollowing,
+      error: reportError,
+    });
+  }, [user?.uid]);
   const refresh = async () => {
     if (!user) return;
     const [
       me,
-      people,
-      nextPosts,
-      nextFollowing,
-      nextLikes,
       nextBlocks,
       joined,
       workoutLogs,
       ...boards
     ] = await Promise.all([
       loadPublicProfile(user.uid),
-      loadPublicProfiles(),
-      loadSocialPosts(),
-      loadFollowing(user.uid),
-      loadPostLikes(user.uid),
       loadBlocks(user.uid),
       loadMyChallengeParticipations(user.uid),
       loadFirebaseProgress(user.uid),
       ...challenges.map((challenge) => loadChallengeParticipants(challenge.id)),
     ]);
     setProfile(me);
-    setProfiles(people);
-    setPosts(nextPosts);
-    setFollowing(nextFollowing);
-    setLikes(nextLikes);
     setBlocks(nextBlocks);
     const now = new Date();
     const weekStart = new Date(now);
@@ -473,42 +469,16 @@ export function Community({
   const toggleFollow = async (target: string) => {
     if (!user) return;
     const id = following.get(target);
-    if (id) {
-      await unfollowUser(id);
-      setFollowing((v) => {
-        const n = new Map(v);
-        n.delete(target);
-        return n;
-      });
-    } else {
-      const next = await followUser(user.uid, target);
-      setFollowing((v) => new Map(v).set(target, next));
-    }
+    if (id) await unfollowUser(id);
+    else await followUser(user.uid, target);
   };
   const toggleLike = async (postId: string) => {
     if (!user || pendingLikes.has(postId)) return;
     setPendingLikes((v) => new Set(v).add(postId));
     try {
       const id = likes.get(postId);
-      let delta = 1;
-      if (id) {
-        delta = (await unlikePost(id)) ? -1 : 0;
-        setLikes((v) => {
-          const n = new Map(v);
-          n.delete(postId);
-          return n;
-        });
-      } else {
-        const next = await likePost(user.uid, postId);
-        setLikes((v) => new Map(v).set(postId, next));
-      }
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId
-            ? { ...p, like_count: Math.max(0, (p.like_count || 0) + delta) }
-            : p,
-        ),
-      );
+      if (id) await unlikePost(id);
+      else await likePost(user.uid, postId);
     } catch (error) {
       reportError(error);
     } finally {
@@ -607,7 +577,7 @@ export function Community({
       <div className="social-heading">
         <div>
           <span className="eyebrow">COMMUNAUTÉ REPFLOW</span>
-          <h1>Ensemble, on progresse.</h1>
+          <h1><MobileBack />Ensemble, on progresse.</h1>
           <p>
             Découvrez des sportifs, partagez vos réussites et gardez le contrôle
             de vos données.

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteAccount = exports.parseWorkout = void 0;
+exports.remindPlannedWorkouts = exports.notifyNewFollow = exports.deleteAccount = exports.parseWorkout = void 0;
 const app_1 = require("firebase-admin/app");
 const auth_1 = require("firebase-admin/auth");
 const firestore_1 = require("firebase-admin/firestore");
@@ -91,3 +91,6 @@ exports.deleteAccount = (0, https_1.onCall)({ region: "europe-west1" }, async (r
     await (0, auth_1.getAuth)().deleteUser(uid);
     return { deleted: true };
 });
+var notifications_1 = require("./notifications");
+Object.defineProperty(exports, "notifyNewFollow", { enumerable: true, get: function () { return notifications_1.notifyNewFollow; } });
+Object.defineProperty(exports, "remindPlannedWorkouts", { enumerable: true, get: function () { return notifications_1.remindPlannedWorkouts; } });

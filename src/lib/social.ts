@@ -1,6 +1,7 @@
 import type { SharedSession } from "./feed";
 import {
   addDoc,
+  onSnapshot,
   runTransaction,
   writeBatch,
   increment,
@@ -83,19 +84,29 @@ export async function savePublicProfile(
     }, { merge: true });
   });
 }
-export async function loadPublicProfiles() {
-  return docs<PublicProfile>(
-    await getDocs(
-      query(
-        collection(firestore, "public_profiles"),
-        where("enabled", "==", true),
-      ),
-    ),
-  );
+export function subscribeToFeed(
+  uid: string,
+  handlers: {
+    posts: (posts: SocialPost[]) => void;
+    profiles: (profiles: PublicProfile[]) => void;
+    likes: (likes: Map<string, string>) => void;
+    following: (following: Map<string, string>) => void;
+    error: (error: Error) => void;
+  },
+) {
+  const stops = [
+    onSnapshot(collection(firestore, "social_posts"),
+      snap => handlers.posts(docs<SocialPost>(snap)), handlers.error),
+    onSnapshot(query(collection(firestore, "public_profiles"), where("enabled", "==", true)),
+      snap => handlers.profiles(docs<PublicProfile>(snap)), handlers.error),
+    onSnapshot(query(collection(firestore, "social_likes"), where("user_id", "==", uid)),
+      snap => handlers.likes(new Map(snap.docs.map(d => [String(d.data().post_id), d.id]))), handlers.error),
+    onSnapshot(query(collection(firestore, "social_follows"), where("follower_id", "==", uid)),
+      snap => handlers.following(new Map(snap.docs.map(d => [String(d.data().following_id), d.id]))), handlers.error),
+  ];
+  return () => stops.forEach(stop => stop());
 }
-export async function loadSocialPosts() {
-  return docs<SocialPost>(await getDocs(collection(firestore, "social_posts")));
-}
+
 export async function createSocialPost(
   userId: string,
   profile: PublicProfile,
@@ -131,15 +142,6 @@ export async function createSocialPost(
 export async function deleteSocialPost(postId: string) {
   await deleteDoc(doc(firestore, "social_posts", postId));
 }
-export async function loadFollowing(userId: string) {
-  const snap = await getDocs(
-    query(
-      collection(firestore, "social_follows"),
-      where("follower_id", "==", userId),
-    ),
-  );
-  return new Map(snap.docs.map((d) => [String(d.data().following_id), d.id]));
-}
 export async function followUser(userId: string, targetId: string) {
   const id = `${userId}_${targetId}`;
   await setDoc(doc(firestore, "social_follows", id), {
@@ -151,15 +153,6 @@ export async function followUser(userId: string, targetId: string) {
 }
 export async function unfollowUser(id: string) {
   await deleteDoc(doc(firestore, "social_follows", id));
-}
-export async function loadPostLikes(userId: string) {
-  const snap = await getDocs(
-    query(
-      collection(firestore, "social_likes"),
-      where("user_id", "==", userId),
-    ),
-  );
-  return new Map(snap.docs.map((d) => [String(d.data().post_id), d.id]));
 }
 export async function likePost(userId: string, postId: string) {
   const id = `${userId}_${postId}`;

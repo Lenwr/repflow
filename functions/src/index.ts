@@ -91,3 +91,5 @@ export const deleteAccount = onCall({ region: "europe-west1" }, async (request) 
   await getAuth().deleteUser(uid);
   return { deleted: true };
 });
+
+export { notifyNewFollow, remindPlannedWorkouts } from "./notifications";

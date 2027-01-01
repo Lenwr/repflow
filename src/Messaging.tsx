@@ -1,3 +1,4 @@
+import { MobileBack } from "./MobileBack";
 import {
   createContext,
   useContext,
@@ -744,7 +745,7 @@ export function Messenger({
       <div className="dm-shell">
         <aside className="dm-side">
           <h1>
-            Messages{" "}
+            <MobileBack />Messages{" "}
             <button
               title="Nouvelle discussion"
               aria-label="Nouvelle discussion"
@@ -837,6 +838,8 @@ export function Messenger({
           <section className="dm-thread">
             <header>
               <button
+                className="thread-back"
+                data-repflow-back
                 aria-label="Retour aux discussions"
                 onClick={() => select("")}
               >
@@ -1112,7 +1115,15 @@ function Thread({
               file.name.replace(/[^a-zA-Z0-9._-]/g, "_"),
           ].join("/"),
         );
-        await uploadBytes(dest, file, { contentType: file.type });
+        try {
+          await uploadBytes(dest, file, { contentType: file.type });
+        } catch (error) {
+          if ((error as { code?: string })?.code === "storage/unauthorized") {
+            toast.error("Envoi refusé. La pièce jointe reste prête à envoyer dans cette discussion. Réessaie plus tard.");
+            return;
+          }
+          throw error;
+        }
         attachment = {
           name: file.name,
           size: file.size,
@@ -1463,10 +1474,21 @@ function Media({ attachment: a }: { attachment: Attachment }) {
   );
 }
 
+const voiceLimit = 60;
 function Voice({ attach }: { attach: (file: File) => void }) {
   const rec = useRef<MediaRecorder>(),
-    [recording, set] = useState(false),
+    [started, setStarted] = useState<number | null>(null),
+    [remaining, setRemaining] = useState(voiceLimit),
     alive = useRef(true);
+  const recording = started !== null;
+  useEffect(() => {
+    if (started === null) return;
+    const timer = window.setInterval(() => {
+      const left = voiceLimit - Math.floor((Date.now() - started) / 1000);
+      setRemaining(Math.max(0, left));
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [started]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -1489,15 +1511,17 @@ function Voice({ attach }: { attach: (file: File) => void }) {
       const r = new MediaRecorder(stream),
         chunks: Blob[] = [];
       rec.current = r;
-      r.ondataavailable = (e) => chunks.push(e.data);
+      r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      r.start();
       const timeout = setTimeout(() => {
         if (r.state === "recording") r.stop();
-      }, 60000);
+      }, voiceLimit * 1000);
       r.onstop = () => {
         clearTimeout(timeout);
         r.stream.getTracks().forEach((t) => t.stop());
         if (!alive.current) return;
-        set(false);
+        setStarted(null);
+        if (!chunks.length) return void toast.error("Le vocal est vide. Réessaie de l’enregistrer.");
         if (chunks.length)
           attach(
             new File(
@@ -1507,8 +1531,8 @@ function Voice({ attach }: { attach: (file: File) => void }) {
             ),
           );
       };
-      r.start();
-      set(true);
+      setRemaining(voiceLimit);
+      setStarted(Date.now());
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
       toast.error("Micro indisponible. Vérifie les autorisations.");
@@ -1521,7 +1545,14 @@ function Voice({ attach }: { attach: (file: File) => void }) {
       aria-pressed={recording}
       onClick={start}
     >
-      {recording ? <Square size={18} fill="red" /> : <Mic size={18} />}
+      {recording ? (
+        <span className="dm-recording">
+          <Square size={14} fill="currentColor" />
+          <span role="timer" aria-label="Temps restant">
+            {remaining === 60 ? "01:00" : "00:" + String(remaining).padStart(2, "0")}
+          </span>
+        </span>
+      ) : <Mic size={18} />}
     </button>
   );
 }

@@ -4,7 +4,8 @@ import { levels, patterns } from "./lib/moveKitGuide";
 import {useId} from "react";
 import { createPortal } from "react-dom";
 import { ExerciseImage, ExerciseVideo } from "./ExerciseMedia";
-import { useAndroidBack } from "./lib/useAndroidBack";
+import { useMobileBack } from "./lib/useMobileBack";
+import { MobileBack, PageBack } from "./MobileBack";
 import { RpeTarget, RpeScale, RpeHistory } from "./Rpe";
 import { validRpe, exerciseRatings, type ExerciseRating } from "./lib/rpe";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -314,13 +315,17 @@ function App() {
   const [activeRestoreReady, setActiveRestoreReady] = useState(false);
   const [effort, setEffort] = useState<Effort | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const primary = (role === "coach"
+    ? ["home", "clients", "guide", "social", "profile"]
+    : ["home", "sessions", "nutrition", "progress", "profile"]).includes(screen);
   const trail = useRef<Screen[]>(["home"]);
   useEffect(() => {
     const stack = trail.current;
-    if (screen === "home") trail.current = ["home"];
+    if (primary) trail.current = screen === "home" ? ["home"] : ["home", screen];
     else if (stack[stack.length - 1] !== screen) stack.push(screen);
-  }, [screen]);
-  useAndroidBack(() => {
+    if (screen !== "messages") setMessageRecipient("");
+  }, [screen, primary]);
+  const goBack = () => {
     if (mobileMenuOpen) setMobileMenuOpen(false);
     else if (importOpen) setImportOpen(false);
     else if (screen !== "home") {
@@ -328,7 +333,8 @@ function App() {
       setScreen(trail.current[trail.current.length - 1] ?? "home");
     } else return false;
     return true;
-  });
+  };
+  useMobileBack(goBack);
   const [toolPreset, setToolPreset] = useState<ToolPreset | null>(null);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [selectedProgramId, setSelectedProgramId] = useState("");
@@ -805,13 +811,6 @@ function App() {
     setWorkoutStartCountdown(5);
     void playTimerCue("countdown");
   };
-  const goBack = () => {
-    if(screen==="tools")setScreen(trail.current[trail.current.length-2]??"home");
-    else if (screen === "workout" || (role !== "coach" && ["guide","planning"].includes(screen))) setScreen("sessions");
-    else if (screen === "client-detail") setScreen("clients");
-    else if (screen === "program-detail") setScreen("programs");
-    else setScreen("home");
-  };
   const navigateMobile = (next: Screen) => {
     if(next==="tools")setToolPreset(null);
     setScreen(next);
@@ -894,7 +893,8 @@ function App() {
           <MoreHorizontal />
         </button>
       </aside>
-      <main>
+      <PageBack.Provider value={primary ? null : goBack}>
+      <main className={screen === "messages" ? "messages-screen" : undefined}>
         <header className="topbar">
           <button
             className="mobile-menu-button"
@@ -1043,7 +1043,7 @@ function App() {
             </aside>
           </>
         )}
-        {screen !== "home" && (role==="coach" || !["sessions","nutrition","progress","profile"].includes(screen)) && (
+        {!primary && screen !== "client-detail" && screen !== "program-detail" && (
           <button className="page-back-button" onClick={goBack}>
             <ArrowLeft size={17} /> Retour
           </button>
@@ -1201,6 +1201,7 @@ function App() {
           />
         )}
       </main>
+      </PageBack.Provider>
       {importOpen && (
         <ImportWorkout
           onClose={() => setImportOpen(false)}
@@ -4778,7 +4779,7 @@ function WorkoutTools({ initial = null }: { initial?: ToolPreset | null }) {
         {menu ? (
           <div className="timer-menu">
             <h1>
-              RepFlow<small>Timer</small>
+              <MobileBack />RepFlow<small>Timer</small>
             </h1>
             {timerModes.map((name) => (
               <button
@@ -4794,7 +4795,7 @@ function WorkoutTools({ initial = null }: { initial?: ToolPreset | null }) {
         ) : (
           <>
             <button
-              className="timer-back"
+              className="timer-back" data-repflow-back
               onClick={() => {
                 setRunning(false);
                 setStartCountdown(null);
@@ -5161,7 +5162,7 @@ function WorkoutScreen({
       <div className="workout-head">
         <div>
           <span className="eyebrow">SÉANCE DU JOUR</span>
-          <h1>{workout.title}</h1>
+          <h1><MobileBack />{workout.title}</h1>
           <p>
             {workout.subtitle} · {workout.duration} minutes
           </p>
@@ -5876,7 +5877,7 @@ function Progress() {
   const totalVolume = volumeOf(logs);
   return (
     <div className="page progress-overview">
-      <h1>Progression</h1>
+      <h1><MobileBack />Progression</h1>
       <section className={`progress-insight ${insight.tone}`}>
         <span>
           <Activity />
@@ -6470,14 +6471,14 @@ function ClientDetail({
 
   return (
     <div className="page">
-      <button className="text-button back-button" onClick={onBack}>
+      <button className="text-button back-button client-detail-back" onClick={onBack}>
         <ArrowLeft /> Retour aux clients
       </button>
       <div className="client-detail-head">
         <span className="avatar large">{initials}</span>
         <div>
           <span className="eyebrow">SUIVI CLIENT</span>
-          <h1>{name}</h1>
+          <h1><MobileBack />{name}</h1>
           <p>
             {logs.length
               ? `Dernière séance : ${formatActivityDate(logs[0].completed_at)}`
@@ -6723,6 +6724,8 @@ function Profile({
   const [deleting, setDeleting] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [notificationPreferences, setNotificationPreferences] = useState({
+    follows: true,
+    workouts: true,
     messages: true,
     video: true,
     sound: true,
@@ -6744,6 +6747,8 @@ function Profile({
         ...(data?.nutrition_profile ?? {}),
       });
       setNotificationPreferences({
+        follows: data?.notification_preferences?.follows !== false,
+        workouts: data?.notification_preferences?.workouts !== false,
         messages: data?.notification_preferences?.messages !== false,
         video: data?.notification_preferences?.video !== false,
         sound: data?.notification_preferences?.sound !== false,
@@ -6920,6 +6925,8 @@ function Profile({
         </button>
         {preferencesOpen && (
           <div className="notification-preferences" aria-label="Préférences de notifications">
+            <label><input type="checkbox" checked={notificationPreferences.follows} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, follows: event.target.checked })} /><span><b>Nouveaux abonnés</b><small>Quand quelqu’un commence à me suivre sur Android</small></span></label>
+            <label><input type="checkbox" checked={notificationPreferences.workouts} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, workouts: event.target.checked })} /><span><b>Rappels de séance</b><small>Sur Android à 9 h (heure de Paris) les jours d’entraînement</small></span></label>
             <label><input type="checkbox" checked={notificationPreferences.messages} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, messages: event.target.checked })} /><span><b>Messages</b><small>Recevoir une alerte pour les nouveaux messages</small></span></label>
             <label><input type="checkbox" checked={notificationPreferences.video} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, video: event.target.checked })} /><span><b>Appels vidéo</b><small>Recevoir les invitations de votre coach ou membre</small></span></label>
             <label><input type="checkbox" checked={notificationPreferences.sound} onChange={(event) => setNotificationPreferences({ ...notificationPreferences, sound: event.target.checked })} /><span><b>Son</b><small>Faire sonner les notifications Repflow</small></span></label>
@@ -7238,7 +7245,7 @@ function PageTitle({
   return (
     <div className="page-title">
       <span className="eyebrow">{eyebrow}</span>
-      <h1>{title}</h1>
+      <h1><MobileBack />{title}</h1>
       <p>{text}</p>
     </div>
   );

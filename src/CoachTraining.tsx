@@ -1,3 +1,4 @@
+import { MobileBack } from "./MobileBack";
 import { RpeTarget } from "./Rpe";
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -57,7 +58,7 @@ export function TrainingManager({ clientId = '', onImport }: { clientId?: string
   const visible = items.filter((item) => !clientId || item.clients.includes(clientId));
   const assignedKind = items.find((item) => item.id === existing)?.kind;
   return <section className={clientId ? 'training-manager' : 'page training-manager'}>
-    <h2>{clientId ? 'Programmes et séances du membre' : 'Programmes et séances'}</h2>
+    <h2>{!clientId && <MobileBack />}{clientId ? 'Programmes et séances du membre' : 'Programmes et séances'}</h2>
     <div className="training-actions">
       <button className="primary" onClick={() => openCreate('workout')}><Plus size={17} />Créer une séance</button>
       <button className="secondary" onClick={() => openCreate('program')}><Plus size={17} />Créer un programme</button>
@@ -130,8 +131,13 @@ export function TrainingEditor({ item, onBack }: { item: Pick<TrainingItem, 'id'
     try { await removeTraining({ id: workout.id, title: workout.title, kind: 'workout', clients: [], count: 0, description: '', duration: 0 }); toast.success('Séance supprimée.'); await load(); } catch (e) { reportError(e); } finally { setBusy(false); }
   };
   return <section className="training-editor">
-    <button className="text-button" onClick={async () => { if (!dirty || await confirmAction('Quitter sans enregistrer les modifications ?', 'Quitter')) onBack(); }}><ArrowLeft size={17} />Retour à la liste</button>
-    <h2>{item.kind === 'workout' ? 'Modifier la séance' : 'Modifier le programme'}</h2>
+    <h2>
+      <button type="button" className="text-button editor-back" aria-label="Retour à la liste" data-repflow-back
+        onClick={async () => { if (!dirty || await confirmAction('Quitter sans enregistrer les modifications ?', 'Quitter')) onBack(); }}>
+        <ArrowLeft size={17} /><span>Retour à la liste</span>
+      </button>
+      {item.kind === 'workout' ? 'Modifier la séance' : 'Modifier le programme'}
+    </h2>
     {loading ? <p>Chargement…</p> : error ? <button className="secondary" onClick={() => void load()}>Réessayer</button> : <form className="editor-form" onSubmit={(e) => void save(e)}>
       <p className="muted-copy">Les modifications s’appliquent aux membres auxquels ce contenu est attribué.</p>
       {item.kind === 'program' && <><label>Nom du programme<input required value={title} onChange={(e) => { setTitle(e.target.value); setDirty(true); }} /></label><label>Description<textarea value={description} onChange={(e) => { setDescription(e.target.value); setDirty(true); }} /></label><label>Durée en semaines<input type="number" min="1" max="104" required value={duration} onChange={(e) => { setDuration(Number(e.target.value)); setDirty(true); }} /></label><div className="training-actions">{workouts.map((w) => <button type="button" className={w.id === selected ? 'primary' : 'secondary'} key={w.id} onClick={() => setSelected(w.id)}>{w.title}</button>)}<button type="button" className="secondary" disabled={busy} onClick={() => void addWorkout()}><Plus size={16} />Ajouter une séance</button></div></>}
