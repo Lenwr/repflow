@@ -1,6 +1,7 @@
 import { Stories, Portrait } from "./SocialExtras";
 import { ArrowLeft, Grid3X3, Send, UserRound } from "lucide-react";
 import { MobileBack } from "./MobileBack";
+import * as Dialog from "@radix-ui/react-dialog";
 import { PostActions } from "./PostActions";
 import { useInbox } from "./Messaging";
 import { collection as socialCollection, onSnapshot as listenSocial, query as socialQuery, where as socialWhere } from "firebase/firestore";
@@ -505,6 +506,19 @@ export function Community({
     else await followUser(user.uid, target);
   };
   const lastTap = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
+  const [photo, setPhoto] = useState<{ src: string; author: string } | null>(null);
+  const openTimer = useRef<number>();
+  function cancelTap() {
+    window.clearTimeout(openTimer.current);
+    lastTap.current = null;
+  }
+  useEffect(() => {
+    window.addEventListener("scroll", cancelTap, true);
+    return () => {
+      window.removeEventListener("scroll", cancelTap, true);
+      cancelTap();
+    };
+  }, []);
   const toggleLike = async (postId: string) => {
     if (!user || pendingLikes.has(postId)) return;
     setPendingLikes((v) => new Set(v).add(postId));
@@ -524,17 +538,25 @@ export function Community({
   };
   function tapPost(event: React.PointerEvent<HTMLElement>, id: string) {
     const previous = lastTap.current;
-    lastTap.current = null;
+    cancelTap();
     const target = event.target as Element;
-    if (!user || !event.isPrimary || event.button !== 0 ||
+    if (!event.isPrimary || event.button !== 0 ||
         target.closest("button, a, input, textarea, video, summary") ||
         !target.closest(".social-post-visual, .feed-session")) return;
     const { clientX: x, clientY: y, timeStamp: time } = event;
     if (!previous || previous.id !== id || time - previous.time > 320 ||
         Math.hypot(x - previous.x, y - previous.y) > 36) {
       lastTap.current = { id, time, x, y };
+      const image = target.closest(".social-post-visual")?.querySelector("img");
+      if (image) {
+        openTimer.current = window.setTimeout(() => {
+          lastTap.current = null;
+          if (image.isConnected) setPhoto({ src: image.src, author: image.alt });
+        }, 320);
+      }
       return;
     }
+    if (!user) return;
     if (!likes.has(id)) void toggleLike(id);
     const heart = event.currentTarget.querySelector<HTMLElement>(".tap-heart");
     if (!heart) return;
@@ -653,6 +675,16 @@ export function Community({
           : null;
   return (
     <div className={"page social-page"+(detail?" rf-detail":"")}>
+      <Dialog.Root open={!!photo} onOpenChange={open => { if (!open) setPhoto(null); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="post-photo-shade" />
+          <Dialog.Content className="post-photo-viewer" aria-describedby={undefined}>
+            <Dialog.Title className="post-photo-title">{photo?.author}</Dialog.Title>
+            {photo && <img src={photo.src} alt={photo.author} />}
+            <Dialog.Close data-repflow-back aria-label="Fermer la photo"><X /></Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <header className="rf-header">
         {nested ? <button data-repflow-back aria-label="Retour" onClick={back}><ArrowLeft/></button> : <MobileBack/>}
         <h1>{editingProfile?"Modifier le profil":detail?"Publication":athlete?person?.display_name || "Profil":tab==="discover"?"Sportifs":tab==="challenges"?"Défis":"Communauté"}</h1>
@@ -996,7 +1028,7 @@ export function Community({
                       className={`social-post social-post-${post.kind}`}
                       key={post.id}
                       onPointerUp={event => tapPost(event, post.id)}
-                      onPointerCancel={() => { lastTap.current = null; }}
+                      onPointerCancel={cancelTap}
                     >
                       <header>
                         {post.author_avatar ? (
@@ -1054,6 +1086,21 @@ export function Community({
                       {(!validSession(post.session) || post.image_url) && (
                         <div
                           className={`social-post-visual ${post.image_url ? "has-image" : ""}`}
+                          role={post.image_url ? "button" : undefined}
+                          tabIndex={post.image_url ? 0 : undefined}
+                          aria-label={post.image_url ? "Agrandir la photo de " + post.author_name : undefined}
+                          onKeyDown={event => {
+                            if (post.image_url && (event.key === "Enter" || event.key === " ")) {
+                              event.preventDefault();
+                              event.currentTarget.click();
+                            }
+                          }}
+                          onClick={event => {
+                            if (event.detail === 0 && post.image_url) {
+                              cancelTap();
+                              setPhoto({ src: post.image_url, author: "Publication de " + post.author_name });
+                            }
+                          }}
                         >
                           {post.image_url && (
                             <img
