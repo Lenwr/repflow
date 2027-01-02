@@ -1,6 +1,8 @@
 import { Stories, Portrait } from "./SocialExtras";
 import { ArrowLeft, Grid3X3, Send, UserRound } from "lucide-react";
 import { MobileBack } from "./MobileBack";
+import { ExerciseSave, FlowPicker, FlowPlayer, flowNames, isFlow, type FlowType } from "./Flow";
+import { Play, ChevronUp, ChevronDown } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PostActions } from "./PostActions";
 import { useInbox } from "./Messaging";
@@ -223,6 +225,12 @@ export function Community({
   const [postText, setPostText] = useState(draft ? "Séance terminée !" : "");
   const [postImage, setPostImage] = useState<File | null>(null);
   const [postImagePreview, setPostImagePreview] = useState("");
+  const [flowType, setFlowType] = useState<FlowType>("classic");
+  const [linked, link] = useState<SharedSession>();
+  const [videoReady, ready] = useState(false);
+  const video = postImage?.type === "video/mp4";
+  const attached = draft || (video ? linked : undefined);
+  const needsLink = video && (flowType === "session" || flowType === "exercise");
   const [kind, setKind] = useState<SocialPost["kind"]>("training");
   const [busy, setBusy] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -462,17 +470,18 @@ export function Community({
     if (!user || !profile?.enabled || !postText.trim()) return;
     setBusy(true);
     try {
-      if (draft && !validSession(draft))
+      if ((attached || needsLink) && !validSession(attached))
         return notify(
           "Cette séance ne peut pas être partagée. Retirez-la ou vérifiez les séries.",
         );
       await createSocialPost(
         user.uid,
         profile,
-        kind,
+        video ? flowType === "nutrition" ? "nutrition" : attached ? "training" : "note" : kind,
         postText,
         postImage,
-        draft,
+        attached,
+        video ? flowType : undefined,
       );
       clearDraft();
       setCompose(false);
@@ -480,6 +489,7 @@ export function Community({
       setSportFilter("Tous");
       setPostText("");
       setPostImage(null);
+      link(undefined);
       if (postImagePreview) URL.revokeObjectURL(postImagePreview);
       setPostImagePreview("");
       await refresh();
@@ -492,9 +502,14 @@ export function Community({
   };
   const choosePostImage = (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return notify("Choisissez une image");
-    if (file.size > 8 * 1024 * 1024)
+    if (file.type === "video/mp4") {
+      if (!file.size || file.size >= 30 * 1024 * 1024) return notify("Choisissez un MP4 de moins de 30 Mo");
+    } else if (!file.type.startsWith("image/")) return notify("Choisissez une image ou un MP4");
+    else if (file.size >= 8 * 1024 * 1024)
       return notify("L’image doit faire moins de 8 Mo");
+    ready(false);
+    link(undefined);
+    setFlowType(draft ? "session" : "classic");
     if (postImagePreview) URL.revokeObjectURL(postImagePreview);
     setPostImage(file);
     setPostImagePreview(URL.createObjectURL(file));
@@ -507,8 +522,21 @@ export function Community({
   };
   const lastTap = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(null);
-  const photo = posts.find(p => p.id === photoId && p.image_url && !blocks.has(p.author_id)
+  const [subscriptions, filterFlow] = useState(false);
+  const [showPlan, viewPlan] = useState(false);
+  const swipe = useRef<number | null>(null);
+  const clips = orderFeed(posts.filter(p => isFlow(p) && !blocks.has(p.author_id)
+    && profiles.some(person => person.user_id === p.author_id && person.enabled)),
+    "Pour toi", following, profile?.sport, user?.uid);
+  const playlist = subscriptions ? clips.filter(p=>following.has(p.author_id)) : clips;
+  const index = playlist.findIndex(p=>p.id === photoId);
+  const photo = posts.find(p => p.id === photoId && (p.image_url || isFlow(p)) && !blocks.has(p.author_id)
     && profiles.some(person => person.user_id === p.author_id && person.enabled));
+  function moveClip(step: number) {
+    cancelTap();
+    const next = playlist[index + step];
+    if (next) { viewPlan(false); setPhotoId(next.id); }
+  }
   const openTimer = useRef<number>();
   function cancelTap() {
     window.clearTimeout(openTimer.current);
@@ -543,13 +571,19 @@ export function Community({
     cancelTap();
     const target = event.target as Element;
     if (!event.isPrimary || event.button !== 0 ||
-        target.closest("button, a, input, textarea, video, summary") ||
-        !target.closest(".social-post-visual, .feed-session, .post-photo-viewer > img")) return;
+        target.closest("button, a, input, textarea, summary, .flow-plan") ||
+        !target.closest(".social-post-visual, .feed-session, .post-photo-viewer > img, .flow-stage video")) return;
     const { clientX: x, clientY: y, timeStamp: time } = event;
     if (!previous || previous.id !== id || time - previous.time > 320 ||
         Math.hypot(x - previous.x, y - previous.y) > 36) {
       lastTap.current = { id, time, x, y };
       const image = target.closest(".social-post-visual")?.querySelector("img");
+      if (target instanceof HTMLVideoElement) {
+        openTimer.current = window.setTimeout(() => {
+          lastTap.current = null;
+          if (target.isConnected) target.dispatchEvent(new Event("flow-toggle"));
+        }, 320);
+      }
       if (image) {
         openTimer.current = window.setTimeout(() => {
           lastTap.current = null;
@@ -678,14 +712,44 @@ export function Community({
           : null;
   return (
     <div className={"page social-page"+(detail?" rf-detail":"")}>
-      <Dialog.Root open={!!photo} onOpenChange={open => { if (!open) { cancelTap(); setPhotoId(null); } }}>
+      <Dialog.Root open={!!photo} onOpenChange={open => { if (!open) { cancelTap(); viewPlan(false); setPhotoId(null); } }}>
         <Dialog.Portal>
           <Dialog.Overlay className="post-photo-shade" />
           <Dialog.Content className="post-photo-viewer" aria-describedby={undefined}
             onPointerUp={event => photo && tapPost(event, photo.id)} onPointerCancel={cancelTap}>
             <Dialog.Title className="post-photo-title">Publication de {photo?.author_name}</Dialog.Title>
             {photo && <>
-              <img src={photo.image_url || undefined} alt={`Publication de ${photo.author_name}`} />
+              {isFlow(photo) && photo.flow ? <div className="flow-stage" key={photo.id}
+                onPointerDown={e=>{swipe.current = e.target instanceof HTMLVideoElement ? e.clientY : null;}}
+                onPointerUp={e=>{
+                  if (swipe.current !== null && Math.abs(e.clientY - swipe.current) > 48) {
+                    e.stopPropagation(); moveClip(e.clientY < swipe.current ? 1 : -1);
+                  }
+                  swipe.current = null;
+                }}>
+                <FlowPlayer post={photo} paused={showPlan}/>
+                <nav>
+                  {[false,true].map(sub=><button key={String(sub)} aria-pressed={subscriptions===sub} onClick={()=>{
+                    const first = clips.find(p=>!sub || following.has(p.author_id));
+                    if (!first) return notify("Aucune vidéo dans vos abonnements");
+                    filterFlow(sub); viewPlan(false); setPhotoId(first.id);
+                  }}>{sub ? "Abonnements" : "Pour toi"}</button>)}
+                </nav>
+                <div className="flow-caption">
+                  <small>FLOW · {flowNames[photo.flow]}</small>
+                  <strong>{photo.author_name}</strong>
+                  <p>{photo.text}</p>
+                  {validSession(photo.session) && <button onClick={()=>viewPlan(true)}>
+                    {photo.flow === "exercise" ? "Voir l’exercice" : "Voir la séance"} · {photo.session.title}
+                  </button>}
+                </div>
+                {showPlan && validSession(photo.session) && <div className="flow-plan">
+                  <button onClick={()=>viewPlan(false)}>Retour à la vidéo</button>
+                  {photo.flow === "exercise" && photo.session.exercises.length === 1 && user ?
+                    <ExerciseSave session={photo.session} uid={user.uid}/> :
+                    <SessionPost session={photo.session} copyFor={photo.author_id !== user?.uid ? user?.uid : undefined}/>}
+                </div>}
+              </div> : <img src={photo.image_url || undefined} alt={`Publication de ${photo.author_name}`} />}
               <span className="tap-heart" aria-hidden="true"><Heart fill="currentColor" /></span>
               <div className="photo-actions" role="group" aria-label="Actions de la publication">
                 <button disabled={pendingLikes.has(photo.id)} aria-pressed={likes.has(photo.id)}
@@ -694,7 +758,7 @@ export function Community({
                   <Heart fill={likes.has(photo.id) ? "currentColor" : "none"} />
                   {photo.like_count || 0}
                 </button>
-                {user && <Discussion fullscreen uid={user.uid} postId={photo.id} owner={photo.author_id}
+                {user && <Discussion key={photo.id} fullscreen uid={user.uid} postId={photo.id} owner={photo.author_id}
                   profile={profile} profiles={profiles} blocks={blocks} />}
                 <button aria-label="Partager" onClick={() => void sharePost(photo).catch(error => {
                   if (error?.name !== "AbortError") reportError(error);
@@ -703,9 +767,13 @@ export function Community({
                   aria-pressed={savedPosts.has(photo.id)} onClick={() => toggleSavedPost(photo.id)}>
                   <Bookmark fill={savedPosts.has(photo.id) ? "currentColor" : "none"} />
                 </button>
+                {isFlow(photo) && playlist.length > 1 && <>
+                  <button aria-label="Vidéo précédente" disabled={index<=0} onClick={()=>moveClip(-1)}><ChevronUp/></button>
+                  <button aria-label="Vidéo suivante" disabled={index>=playlist.length-1} onClick={()=>moveClip(1)}><ChevronDown/></button>
+                </>}
               </div>
             </>}
-            <Dialog.Close data-repflow-back aria-label="Fermer la photo"><X /></Dialog.Close>
+            <Dialog.Close data-repflow-back aria-label="Fermer"><X /></Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -859,7 +927,7 @@ export function Community({
           </div>
           <h2><Grid3X3 size={18}/> Publications</h2>
           <div className="rf-grid">{grid.map(p=><button key={p.id} onClick={()=>showDetail(p.id)}>
-            {p.image_url?<img src={p.image_url} alt={p.text} loading="lazy"/>:<><small>{kindLabels[p.kind]}</small><span>{p.text}</span></>}
+            {isFlow(p)?<><Play/><span>Flow</span></>:p.image_url?<img src={p.image_url} alt={p.text} loading="lazy"/>:<><small>{kindLabels[p.kind]}</small><span>{p.text}</span></>}
           </button>)}</div>
           {!grid.length && <p>Aucune publication pour le moment.</p>}
         </section> : <p>Profil indisponible.</p>)}
@@ -926,6 +994,9 @@ export function Community({
                 role="group"
                 aria-label="Ordre du fil"
               >
+                <button onClick={()=>{filterFlow(false); if (clips.length) setPhotoId(clips[0].id);
+                  else {if (profile?.enabled) setCompose(true); else setEditingProfile(true);
+                    notify("Publiez le premier Flow avec le bouton Média");}}}>Flow</button>
                 {(["Pour toi", "Abonnements", "Populaires"] as FeedMode[]).map(
                   (label) => (
                     <button
@@ -975,23 +1046,34 @@ export function Community({
                       </button>
                     </div>
                   )}
+                  {video && user && <div className="flow-picker">
+                    <label>Type de Flow
+                      <select disabled={!!draft || busy} value={flowType} onChange={e=>{link(undefined);setFlowType(e.target.value as FlowType);}}>
+                        {Object.entries(flowNames).map(([v,label])=><option key={v} value={v}>{label}</option>)}
+                      </select>
+                    </label>
+                    {!draft && needsLink && <FlowPicker key={flowType} uid={user.uid} type={flowType} select={link}/>}
+                    {linked && validSession(linked) && <SessionPost session={linked}/>}
+                  </div>}
                   {postImagePreview && (
                     <div className="post-image-preview">
-                      <img src={postImagePreview} alt="Aperçu" />
+                      {video ? <video key={postImagePreview} src={postImagePreview} controls playsInline muted
+                        onLoadedMetadata={e=>ready(e.currentTarget.videoWidth>0)}
+                        onError={()=>{ready(false);notify("Vidéo illisible. Essayez un MP4 H.264.");}}/> : <img src={postImagePreview} alt="Aperçu" />}
                       <button
                         onClick={() => {
                           URL.revokeObjectURL(postImagePreview);
                           setPostImage(null);
                           setPostImagePreview("");
                         }}
-                        aria-label="Retirer la photo"
+                        aria-label="Retirer le média"
                       >
                         <X />
                       </button>
                     </div>
                   )}
                   <div className="post-composer-actions">
-                    <select
+                    {!video && <select
                       disabled={!!draft}
                       value={kind}
                       onChange={(e) =>
@@ -1003,26 +1085,29 @@ export function Community({
                           {l}
                         </option>
                       ))}
-                    </select>
+                    </select>}
                     <label className="post-image-picker">
                       <ImagePlus />
-                      <span>Photo</span>
+                      <span>Média</span>
                       <input
                         type="file"
-                        accept="image/*"
-                        onChange={(event) =>
-                          choosePostImage(event.target.files?.[0])
-                        }
+                        accept="image/*,video/mp4"
+                        aria-label="Photo ou vidéo MP4 de moins de 30 Mo"
+                        disabled={busy}
+                        onChange={(event) => {
+                          choosePostImage(event.target.files?.[0]);
+                          event.target.value = "";
+                        }}
                       />
                     </label>
                     <span>{postText.length}/800</span>
                     <button
                       className="primary"
-                      disabled={busy || !postText.trim()}
+                      disabled={busy || !postText.trim() || (video && !videoReady) || (needsLink && !validSession(attached))}
                       onClick={() => void publish()}
                     >
                       <Plus />
-                      Publier
+                      {busy ? "Envoi…" : "Publier"}
                     </button>
                   </div>
                 </section>
@@ -1099,7 +1184,9 @@ export function Community({
                           }}
                         />
                       </header>
-                      {validSession(post.session) && (
+                      {isFlow(post) && post.flow ? <button className="flow-launch" onClick={()=>{filterFlow(false);setPhotoId(post.id);}}>
+                        <Play/> Flow · {flowNames[post.flow]} <span>Lire la vidéo</span>
+                      </button> : validSession(post.session) && (
                         <SessionPost
                           session={post.session}
                           copyFor={
@@ -1107,7 +1194,7 @@ export function Community({
                           }
                         />
                       )}
-                      {(!validSession(post.session) || post.image_url) && (
+                      {!isFlow(post) && (!validSession(post.session) || post.image_url) && (
                         <div
                           className={`social-post-visual ${post.image_url ? "has-image" : ""}`}
                           role={post.image_url ? "button" : undefined}

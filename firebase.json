@@ -1,4 +1,7 @@
 {
+  "emulators": {
+    "auth": { "host": "127.0.0.1", "port": 9099 }
+  },
   "storage": { "rules": "storage.rules" },
   "functions": {
     "source": "functions"

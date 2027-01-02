@@ -51,12 +51,11 @@ service cloud.firestore {
     }
 
     function isLinkedClient(clientId) {
-      return signedIn() && exists(/databases/$(database)/documents/coach_clients/$(request.auth.uid + '_' + clientId))
-        && get(/databases/$(database)/documents/coach_clients/$(request.auth.uid + '_' + clientId)).data.status == 'active';
+      return signedIn() && coachPair(request.auth.uid, clientId);
     }
 
     match /profiles/{userId} {
-      allow read: if isSelf(userId) || (signedIn() && resource.data.role == 'client' && isLinkedClient(userId));
+      allow read: if isSelf(userId) || (isCoach() && resource.data.role == 'client' && isLinkedClient(userId));
       allow create: if isSelf(userId) && isStandardRole(request.resource.data.role);
       allow update: if isSelf(userId)
         && isStandardRole(request.resource.data.role);
@@ -67,22 +66,39 @@ service cloud.firestore {
       allow read: if false;
       allow create, update: if signedIn()
         && request.resource.data.user_id == request.auth.uid
+        && tokenId.matches('[a-f0-9]{64}')
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0 && request.resource.data.token.size() <= 4096
+        && request.resource.data.platform in ['android','ios']
+        && request.resource.data.updated_at == request.time
+        && (resource == null || request.resource.data.token == resource.data.token)
         && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'updated_at']);
       allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
 
     match /coach_clients/{linkId} {
       allow read: if signedIn() && (resource.data.coach_id == request.auth.uid || resource.data.client_id == request.auth.uid);
-      allow create: if signedIn()
+      function acceptsInvite() {
+        let data = request.resource.data;
+        let invite = /databases/$(database)/documents/coach_invites/$(data.invite_id);
+        return data.coach_id != request.auth.uid
+          && linkId == data.coach_id + '_' + request.auth.uid
+          && data.created_at == request.time
+          && get(invite).data.coach_id == data.coach_id
+          && get(invite).data.used == false
+          && get(invite).data.created_at + duration.value(14, 'd') > request.time
+          && getAfter(invite).data.used == true
+          && getAfter(invite).data.used_by == request.auth.uid;
+      }
+      allow create, update: if signedIn()
         && request.resource.data.client_id == request.auth.uid
         && request.resource.data.status == 'active'
-        && request.resource.data.invite_id != null
-        && get(/databases/$(database)/documents/coach_invites/$(request.resource.data.invite_id)).data.coach_id == request.resource.data.coach_id
-        && get(/databases/$(database)/documents/coach_invites/$(request.resource.data.invite_id)).data.used == false;
+        && request.resource.data.invite_id is string
+        && acceptsInvite();
       allow update: if isCoach()
         && resource.data.coach_id == request.auth.uid
-        && request.resource.data.coach_id == resource.data.coach_id
-        && request.resource.data.client_id == resource.data.client_id;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','ended_at'])
+        && request.resource.data.status == 'ended' && request.resource.data.ended_at == request.time;
       allow delete: if isCoach() && resource.data.coach_id == request.auth.uid;
     }
 
@@ -91,9 +107,13 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isCoach()
         && request.resource.data.coach_id == request.auth.uid
+        && request.resource.data.created_at == request.time
         && request.resource.data.used == false;
       allow update: if signedIn()
         && resource.data.used == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used','used_by','used_at'])
+        && request.resource.data.used_at == request.time
+        && getAfter(/databases/$(database)/documents/coach_clients/$(resource.data.coach_id + '_' + request.auth.uid)).data.invite_id == inviteId
         && request.resource.data.coach_id == resource.data.coach_id
         && request.resource.data.used == true
         && request.resource.data.used_by == request.auth.uid;
@@ -120,8 +140,10 @@ service cloud.firestore {
       allow create: if isCoach()
         && request.resource.data.coach_id == request.auth.uid
         && isLinkedClient(request.resource.data.client_id);
-      allow update, delete: if isCoach()
+      allow delete: if isCoach() && resource.data.coach_id == request.auth.uid;
+      allow update: if isCoach()
         && resource.data.coach_id == request.auth.uid
+        && isLinkedClient(resource.data.client_id)
         && request.resource.data.coach_id == resource.data.coach_id
         && request.resource.data.client_id == resource.data.client_id;
     }
@@ -181,6 +203,7 @@ service cloud.firestore {
         && request.resource.data.name is string;
       allow update: if signedIn()
         && resource.data.user_id == request.auth.uid
+        && request.resource.data.date is string && request.resource.data.name is string
         && request.resource.data.user_id == resource.data.user_id;
       allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
@@ -276,6 +299,8 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.author_id == request.auth.uid
+        && discoverable(request.auth.uid)
+        && request.resource.data.created_at == request.time
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 800
@@ -291,6 +316,11 @@ service cloud.firestore {
             || (change == -1 && get(like).data.user_id == request.auth.uid && get(like).data.get('counted',false) && !existsAfter(like)));
       }
       allow update: if signedIn() && validLikeChange();
+      allow update: if isSelf(resource.data.author_id)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 800;
 
       match /comments/{commentId} {
         function post() {
@@ -333,8 +363,7 @@ service cloud.firestore {
       }
       allow create: if signedIn() && request.resource.data.user_id == request.auth.uid
         && likeId == request.auth.uid + '_' + request.resource.data.post_id
-        && ((!('counted' in request.resource.data) && exists(/databases/$(database)/documents/social_posts/$(request.resource.data.post_id)))
-          || (request.resource.data.counted == true && countChanged(1)));
+        && request.resource.data.counted == true && countChanged(1);
       allow delete: if signedIn() && resource.data.user_id == request.auth.uid
         && (!resource.data.get('counted',false) || countChanged(-1));
       allow update: if false;
@@ -358,13 +387,16 @@ service cloud.firestore {
 
     match /workout_shares/{shareId} {
       // Le document n'est accessible qu'avec son identifiant secret contenu dans le lien.
-      allow get: if signedIn();
+      allow get: if signedIn() && (resource == null || resource.data.owner_id == request.auth.uid
+        || (resource.data.active == true && resource.data.created_at + duration.value(30, 'd') > request.time));
       allow list: if false;
       allow create: if signedIn()
         && request.resource.data.owner_id == request.auth.uid
+        && request.resource.data.created_at == request.time
         && request.resource.data.active == true;
       allow update: if signedIn()
         && resource.data.owner_id == request.auth.uid
+        && request.resource.data.created_at == resource.data.created_at
         && request.resource.data.owner_id == resource.data.owner_id;
       allow delete: if signedIn() && resource.data.owner_id == request.auth.uid;
     }
@@ -525,10 +557,8 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == memberId || (isCoach() && resource.data.coach_id == request.auth.uid));
       allow create, update: if signedIn() && request.auth.uid == memberId
         && request.resource.data.member_id == memberId
-        && request.resource.data.coach_id == resource.data.coach_id;
-      allow create: if signedIn() && request.auth.uid == memberId
-        && request.resource.data.member_id == memberId
-        && exists(/databases/$(database)/documents/coach_clients/$(request.resource.data.coach_id + '_' + memberId));
+        && request.resource.data.status in ['in_progress','paused','completed']
+        && coachPair(request.resource.data.coach_id, memberId);
       allow delete: if false;
     }
 
@@ -536,20 +566,26 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == memberId || request.auth.uid == resource.data.coach_id);
       allow create, update: if signedIn() && request.auth.uid == memberId
         && request.resource.data.member_id == memberId
-        && exists(/databases/$(database)/documents/coach_clients/$(request.resource.data.coach_id + '_' + memberId));
+        && request.resource.data.status == 'requested'
+        && coachPair(request.resource.data.coach_id, memberId);
       allow update: if signedIn() && request.auth.uid == resource.data.coach_id
         && request.resource.data.member_id == resource.data.member_id
         && request.resource.data.coach_id == resource.data.coach_id
+        && coachPair(request.auth.uid, memberId)
+        && request.resource.data.status in ['accepted','declined']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at']);
       allow delete: if false;
     }
 
     match /challenge_participants/{participantId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid && request.resource.data.progress == 0;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid && request.resource.data.progress == 0
+        && participantId == request.resource.data.challenge_id + '_' + request.auth.uid
+        && request.resource.data.target is number && request.resource.data.target > 0;
       allow update: if signedIn() && resource.data.user_id == request.auth.uid
         && request.resource.data.user_id == resource.data.user_id
-        && request.resource.data.challenge_id == resource.data.challenge_id;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress','updated_at'])
+        && request.resource.data.progress is number && request.resource.data.progress >= 0;
       allow delete: if signedIn() && resource.data.user_id == request.auth.uid;
     }
 
@@ -557,6 +593,9 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn()
         && request.resource.data.user_id == request.auth.uid
+        && scoreId == request.resource.data.week_id + '_' + request.auth.uid
+        && (resource == null || resource.data.user_id == request.auth.uid)
+        && request.resource.data.enabled is bool
         && request.resource.data.points is number
         && request.resource.data.points >= 0
         && request.resource.data.points <= 10000

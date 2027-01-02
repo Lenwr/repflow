@@ -18,7 +18,7 @@ import {
   type DocumentData,
   type QuerySnapshot,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { firebaseStorage, firestore } from "./firebase";
 
 export type PublicProfile = {
@@ -41,6 +41,7 @@ export type SocialPost = {
   text: string;
   sport?: string;
   image_url?: string;
+  flow?: "classic" | "exercise" | "session" | "nutrition";
   created_at?: { toDate?: () => Date };
   like_count: number;
   session?: SharedSession;
@@ -148,10 +149,15 @@ export async function createSocialPost(
   text: string,
   image?: File | null,
   session?: SharedSession,
+  flow?: SocialPost["flow"],
 ) {
   const postRef = doc(collection(firestore, "social_posts"));
   let imageUrl = "";
-  if (image) {
+  const clip = ref(firebaseStorage, `social_posts/${userId}/${postRef.id}/flow.mp4`);
+  if (flow) {
+    if (!image || image.type !== "video/mp4") throw Error("Vidéo MP4 requise");
+    await uploadBytes(clip, image, { contentType: "video/mp4" });
+  } else if (image) {
     const safeName = image.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const imageRef = ref(
       firebaseStorage,
@@ -166,11 +172,15 @@ export async function createSocialPost(
     author_avatar: profile.avatar_url || "",
     sport: profile.sport || "Musculation",
     image_url: imageUrl,
+    ...(flow ? { flow } : {}),
     kind,
     text: text.trim(),
     like_count: 0,
     ...(session ? { session } : {}),
     created_at: serverTimestamp(),
+  }).catch(async error => {
+    if (flow) await deleteObject(clip).catch(() => undefined);
+    throw error;
   });
 }
 export async function editSocialPost(postId: string, text: string) {

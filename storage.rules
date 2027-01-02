@@ -2,60 +2,83 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }
+    function validFile(limit) {
+      return request.resource.size > 0 && request.resource.size < limit * 1024 * 1024;
+    }
+    function imageType() {
+      return request.resource.contentType.matches('image/(jpeg|jpg|png|gif|webp|avif|heic|heif)');
+    }
+    function attachment() {
+      return validFile(10) && (imageType()
+        || request.resource.contentType.matches('(audio|video)/[a-zA-Z0-9.+-]+(;.*)?')
+        || request.resource.contentType == 'application/pdf');
+    }
     match /movekit/{file} {
       allow get: if signedIn();
     }
     function activeLink(coachId, memberId) {
-      return firestore.exists(/databases/(default)/documents/coach_clients/$(coachId + '_' + memberId))
-        && firestore.get(/databases/(default)/documents/coach_clients/$(coachId + '_' + memberId)).data.status == 'active';
+      let path = /databases/(default)/documents/coach_clients/$(coachId + '_' + memberId);
+      return firestore.exists(path) && firestore.get(path).data.status == 'active'
+        && firestore.get(path).data.coach_id == coachId && firestore.get(path).data.client_id == memberId;
     }
     match /message_attachments/{senderId}/{recipientId}/{fileName} {
-      allow read: if signedIn() && request.auth.uid in [senderId, recipientId];
-      allow create: if signedIn() && request.auth.uid == senderId
+      allow get: if signedIn() && request.auth.uid in [senderId, recipientId];
+      allow create: if signedIn() && resource == null && request.auth.uid == senderId
         && (activeLink(senderId, recipientId) || activeLink(recipientId, senderId))
-        && request.resource.size < 10 * 1024 * 1024
-        && (request.resource.contentType.matches('(image|audio|video)/.*') || request.resource.contentType == 'application/pdf');
+        && attachment();
       allow update, delete: if false;
     }
     match /chat_media/{pair}/{senderId}/{recipientId}/{fileName} {
       function approved() {
         let chat = firestore.get(/databases/(default)/documents/chat_requests/$(pair)).data;
-        return chat.status == 'accepted' && senderId != recipientId
+        return (pair == senderId + '_' + recipientId || pair == recipientId + '_' + senderId)
+          && chat.status == 'accepted' && senderId != recipientId
           && senderId in chat.participants && recipientId in chat.participants;
       }
-      allow read: if signedIn() && request.auth.uid in [senderId,recipientId];
-      allow create: if signedIn() && request.auth.uid == senderId && approved()
+      allow get: if signedIn() && request.auth.uid in [senderId,recipientId];
+      allow create: if signedIn() && resource == null && request.auth.uid == senderId && approved()
         && !firestore.exists(/databases/(default)/documents/social_blocks/$(recipientId + '_' + senderId))
-        && request.resource.size < 10 * 1024 * 1024
-        && (request.resource.contentType.matches('(image|audio|video)/.*') || request.resource.contentType == 'application/pdf');
+        && attachment();
     }
     match /recipe_images/{userId}/{recipeId}/{fileName} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow update, delete: if signedIn() && request.auth.uid == userId;
+      function publicRecipe() {
+        let path = /databases/(default)/documents/community_recipes/$(recipeId);
+        return firestore.exists(path) && firestore.get(path).data.author_id == userId
+          && firestore.get(path).data.visibility == 'public';
+      }
+      allow get: if signedIn() && (request.auth.uid == userId || publicRecipe());
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && validFile(5)
+        && imageType();
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
     match /social_posts/{userId}/{postId}/{fileName} {
-      allow read: if signedIn();
+      allow get: if signedIn() && (request.auth.uid == userId
+        || (firestore.exists(/databases/(default)/documents/social_posts/$(postId))
+          && firestore.get(/databases/(default)/documents/social_posts/$(postId)).data.author_id == userId
+          && firestore.exists(/databases/(default)/documents/public_profiles/$(userId))
+          && firestore.get(/databases/(default)/documents/public_profiles/$(userId)).data.enabled == true));
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && fileName != 'flow.mp4' && validFile(8) && imageType();
       allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.size < 8 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow update, delete: if signedIn() && request.auth.uid == userId;
+        && fileName == 'flow.mp4' && resource == null && validFile(30)
+        && request.resource.contentType == 'video/mp4'
+        && firestore.get(/databases/(default)/documents/public_profiles/$(userId)).data.enabled == true;
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
     match /profile_avatars/{userId}/{fileName} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow update, delete: if signedIn() && request.auth.uid == userId;
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && validFile(5)
+        && imageType();
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
     match /custom_exercise_videos/{userId}/{fileName} {
-      allow read: if signedIn();
-      allow create: if signedIn() && request.auth.uid == userId
-        && request.resource.size < 50 * 1024 * 1024
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && validFile(50)
         && request.resource.contentType == 'video/mp4';
-      allow update, delete: if signedIn() && request.auth.uid == userId;
+      allow delete: if signedIn() && request.auth.uid == userId;
     }
   }
 }
