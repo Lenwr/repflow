@@ -120,6 +120,7 @@ export function SessionPost({
 
 type Comment = { id: string; author_id: string; text: string; parent: string };
 export function Discussion({
+  fullscreen = false,
   postId,
   owner,
   profile,
@@ -128,6 +129,7 @@ export function Discussion({
   uid,
 }: {
   postId: string;
+  fullscreen?: boolean;
   owner: string;
   profile: PublicProfile | null;
   profiles: PublicProfile[];
@@ -186,6 +188,7 @@ export function Discussion({
       </button>
       {open && (
         <div>
+          {fullscreen && <button className="close-photo-comments" onClick={() => setOpen(false)}>Fermer les commentaires</button>}
           {state === "error" ? (
             <p>Commentaires indisponibles pour le moment.</p>
           ) : state === "loading" ? (

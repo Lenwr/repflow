@@ -901,7 +901,7 @@ main.rf-network {
 .rf-network .challenges-page .challenge-ranking > div { border-color: #394b44; }
 .social-post { position: relative; }
 .social-post :is(.social-post-visual, .feed-session) { touch-action: manipulation; }
-.social-post .tap-heart {
+:is(.social-post, .post-photo-viewer) .tap-heart {
   position: absolute;
   z-index: 3;
   pointer-events: none;
@@ -910,7 +910,8 @@ main.rf-network {
   color: #fff;
   filter: drop-shadow(0 3px 8px #0007);
 }
-.social-post .tap-heart svg { display: block; width: 70px; height: 70px; }
+.tap-heart svg { display: block; width: 70px; height: 70px; }
+.tap-heart.removing svg { fill: none; }
 @media (prefers-reduced-motion: no-preference) {
   .page :is(.social-layout, .discover-members, .challenges-page, .feed-discussion > div, .nutrition-date) {
     animation: section-arrive 210ms cubic-bezier(.22,1,.36,1);
@@ -951,3 +952,34 @@ main.rf-network {
   .post-photo-viewer > img { animation: photo-open 180ms ease-out; }
 }
 @keyframes photo-open { from { opacity: .5; transform: scale(.96); } }
+.photo-actions {
+  position: absolute; right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  display: grid; gap: 5px; pointer-events: auto;
+  background: #080e10ad; border-radius: 28px; padding: 7px 3px;
+}
+.photo-actions .feed-discussion { border: 0; padding: 0; }
+.photo-actions .action-label { display: none; }
+.photo-actions > button, .photo-actions .feed-discussion > button:not(.primary) {
+  border: none; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 3px; width: 100%; min-width: 46px; min-height: 48px;
+  color: white; font-weight: 600; line-height: 1.1; font-size: 13px; padding: 3px;
+  background: transparent;
+}
+.photo-actions svg { width: 26px; height: 26px; }
+.photo-actions > button:first-child[aria-pressed=true] svg { color: #ff657e; }
+.photo-actions > button:last-child[aria-pressed=true] svg { color: #dff56d; }
+.photo-actions .feed-discussion > div {
+  position: fixed; inset: auto 0 0; max-width: 620px; margin: auto;
+  z-index: 4; max-height: 65dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: #fff; color: #132d25; border-radius: 22px 22px 0 0;
+  --green: #163f35; --soft: #eff4f1; --muted: #475b54; color-scheme: light;
+}
+.photo-actions .feed-discussion .close-photo-comments:not(.primary) {
+  position: sticky; top: 0; width: 100%; min-height: 46px;
+  justify-content: center; background: white; color: #163f35;
+}
+@media (max-height: 350px) {
+  .photo-actions { grid-auto-flow: column; }
+}

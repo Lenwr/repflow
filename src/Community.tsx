@@ -506,7 +506,9 @@ export function Community({
     else await followUser(user.uid, target);
   };
   const lastTap = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
-  const [photo, setPhoto] = useState<{ src: string; author: string } | null>(null);
+  const [photoId, setPhotoId] = useState<string | null>(null);
+  const photo = posts.find(p => p.id === photoId && p.image_url && !blocks.has(p.author_id)
+    && profiles.some(person => person.user_id === p.author_id && person.enabled));
   const openTimer = useRef<number>();
   function cancelTap() {
     window.clearTimeout(openTimer.current);
@@ -542,7 +544,7 @@ export function Community({
     const target = event.target as Element;
     if (!event.isPrimary || event.button !== 0 ||
         target.closest("button, a, input, textarea, video, summary") ||
-        !target.closest(".social-post-visual, .feed-session")) return;
+        !target.closest(".social-post-visual, .feed-session, .post-photo-viewer > img")) return;
     const { clientX: x, clientY: y, timeStamp: time } = event;
     if (!previous || previous.id !== id || time - previous.time > 320 ||
         Math.hypot(x - previous.x, y - previous.y) > 36) {
@@ -551,15 +553,16 @@ export function Community({
       if (image) {
         openTimer.current = window.setTimeout(() => {
           lastTap.current = null;
-          if (image.isConnected) setPhoto({ src: image.src, author: image.alt });
+          if (image.isConnected) setPhotoId(id);
         }, 320);
       }
       return;
     }
-    if (!user) return;
-    if (!likes.has(id)) void toggleLike(id);
+    if (!user || pendingLikes.has(id)) return;
+    void toggleLike(id);
     const heart = event.currentTarget.querySelector<HTMLElement>(".tap-heart");
     if (!heart) return;
+    heart.classList.toggle("removing", likes.has(id));
     const bounds = event.currentTarget.getBoundingClientRect();
     heart.style.left = Math.max(40, Math.min(bounds.width - 40, x - bounds.left)) + "px";
     heart.style.top = (y - bounds.top) + "px";
@@ -675,12 +678,33 @@ export function Community({
           : null;
   return (
     <div className={"page social-page"+(detail?" rf-detail":"")}>
-      <Dialog.Root open={!!photo} onOpenChange={open => { if (!open) setPhoto(null); }}>
+      <Dialog.Root open={!!photo} onOpenChange={open => { if (!open) { cancelTap(); setPhotoId(null); } }}>
         <Dialog.Portal>
           <Dialog.Overlay className="post-photo-shade" />
-          <Dialog.Content className="post-photo-viewer" aria-describedby={undefined}>
-            <Dialog.Title className="post-photo-title">{photo?.author}</Dialog.Title>
-            {photo && <img src={photo.src} alt={photo.author} />}
+          <Dialog.Content className="post-photo-viewer" aria-describedby={undefined}
+            onPointerUp={event => photo && tapPost(event, photo.id)} onPointerCancel={cancelTap}>
+            <Dialog.Title className="post-photo-title">Publication de {photo?.author_name}</Dialog.Title>
+            {photo && <>
+              <img src={photo.image_url || undefined} alt={`Publication de ${photo.author_name}`} />
+              <span className="tap-heart" aria-hidden="true"><Heart fill="currentColor" /></span>
+              <div className="photo-actions" role="group" aria-label="Actions de la publication">
+                <button disabled={pendingLikes.has(photo.id)} aria-pressed={likes.has(photo.id)}
+                  aria-label={likes.has(photo.id) ? "Retirer mon J’aime" : "J’aime"}
+                  onClick={() => void toggleLike(photo.id)}>
+                  <Heart fill={likes.has(photo.id) ? "currentColor" : "none"} />
+                  {photo.like_count || 0}
+                </button>
+                {user && <Discussion fullscreen uid={user.uid} postId={photo.id} owner={photo.author_id}
+                  profile={profile} profiles={profiles} blocks={blocks} />}
+                <button aria-label="Partager" onClick={() => void sharePost(photo).catch(error => {
+                  if (error?.name !== "AbortError") reportError(error);
+                })}><Send /></button>
+                <button aria-label={savedPosts.has(photo.id) ? "Retirer des enregistrements" : "Enregistrer"}
+                  aria-pressed={savedPosts.has(photo.id)} onClick={() => toggleSavedPost(photo.id)}>
+                  <Bookmark fill={savedPosts.has(photo.id) ? "currentColor" : "none"} />
+                </button>
+              </div>
+            </>}
             <Dialog.Close data-repflow-back aria-label="Fermer la photo"><X /></Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
@@ -1098,7 +1122,7 @@ export function Community({
                           onClick={event => {
                             if (event.detail === 0 && post.image_url) {
                               cancelTap();
-                              setPhoto({ src: post.image_url, author: "Publication de " + post.author_name });
+                              setPhotoId(post.id);
                             }
                           }}
                         >
