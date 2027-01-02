@@ -988,7 +988,7 @@ main.rf-network {
 .rf-network .page .feed-modes button:first-child { color: #e2fa80; font-weight: 850; }
 .rf-network .page .feed-modes button { font-size: clamp(11px, 3.2vw, 14px); padding-inline: 4px; }
 .flow-picker :is(input,select), .flow-save select { width: 100%; min-width: 0; padding: 12px; border-radius: 12px; }
-.post-image-preview video { display: block; width: 100%; max-height: 38dvh; background: black; }
+.post-image-preview video { display: block; width: 100%; max-height: 38dvh; object-fit: cover; background: black; }
 .social-post .flow-launch {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 24px 16px;
   background: linear-gradient(120deg,#1d483a,#101f1c); color: #fff; border: 0; font-weight: 700;
@@ -996,7 +996,15 @@ main.rf-network {
 .flow-launch svg { color: #dff56d; }
 .flow-launch span { margin-left: auto; font-size: 12px; }
 .flow-stage { position: absolute; inset: 0; background: #070a09; color: white; pointer-events: auto; }
-.flow-stage video { width: 100%; height: 100%; object-fit: contain; touch-action: none; }
+.flow-stage video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; touch-action: none; }
+.flow-stage video.flow-fit { object-fit: contain; }
+.flow-stage .flow-frame {
+  position: absolute; top: calc(64px + env(safe-area-inset-top,0px));
+  left: 10px; width: 44px; display: grid; place-items: center;
+}
+.flow-upload-status { grid-column: 1/-1; display: grid; gap: 6px; font-size: 13px; overflow-wrap: anywhere; }
+.flow-upload-status progress { width: 100%; accent-color: #dff56d; }
+.flow-upload-status [role=alert] { color: #ffb8a9; }
 .flow-stage button { border: none; background: #101714aa; color: white; min-height: 44px; padding: 8px; border-radius: 16px; }
 .flow-stage nav, .flow-stage .flow-sound {
   position: absolute; top: calc(12px + env(safe-area-inset-top,0px)); left: 10px;

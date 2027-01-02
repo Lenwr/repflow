@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Play, Volume2, VolumeX } from "lucide-react";
+import { Play, Volume2, VolumeX, Minimize, Maximize } from "lucide-react";
 import { getDownloadURL, ref } from "firebase/storage";
 import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { firebaseStorage, firestore } from "./lib/firebase";
@@ -224,6 +224,7 @@ export function FlowPlayer({
   const [src, set] = useState("");
   const [error, fail] = useState(false);
   const [muted, mute] = useState(true);
+  const [fit, setFit] = useState(false);
   const [stopped, stop] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -281,6 +282,7 @@ export function FlowPlayer({
     <>
       {!src && <span role="status">Chargement…</span>}
       <video
+        className={fit ? "flow-fit" : undefined}
         src={src || undefined}
         ref={player}
         loop
@@ -296,6 +298,10 @@ export function FlowPlayer({
           }
         }}
       />
+      <button className="flow-frame" aria-label={fit ? "Remplir l’écran" : "Voir la vidéo entière"}
+        onClick={() => setFit(v => !v)}>
+        {fit ? <Maximize /> : <Minimize />}
+      </button>
       {stopped && (
         <button
           className="flow-play"

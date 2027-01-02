@@ -18,7 +18,7 @@ import {
   type DocumentData,
   type QuerySnapshot,
 } from "firebase/firestore";
-import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import { firebaseStorage, firestore } from "./firebase";
 
 export type PublicProfile = {
@@ -150,13 +150,22 @@ export async function createSocialPost(
   image?: File | null,
   session?: SharedSession,
   flow?: SocialPost["flow"],
+  onProgress?: (percent: number) => void,
 ) {
   const postRef = doc(collection(firestore, "social_posts"));
   let imageUrl = "";
   const clip = ref(firebaseStorage, `social_posts/${userId}/${postRef.id}/flow.mp4`);
   if (flow) {
     if (!image || image.type !== "video/mp4") throw Error("Vidéo MP4 requise");
-    await uploadBytes(clip, image, { contentType: "video/mp4" });
+    const upload = uploadBytesResumable(clip, image, { contentType: "video/mp4" });
+    const unsubscribe = upload.on("state_changed", snapshot => {
+      onProgress?.(Math.floor(100 * snapshot.bytesTransferred / snapshot.totalBytes));
+    }, () => {});
+    try {
+      await upload;
+    } finally {
+      unsubscribe();
+    }
   } else if (image) {
     const safeName = image.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const imageRef = ref(
@@ -174,7 +183,7 @@ export async function createSocialPost(
     image_url: imageUrl,
     ...(flow ? { flow } : {}),
     kind,
-    text: text.trim(),
+    text: text.trim() || (flow ? session?.title || "Flow" : ""),
     like_count: 0,
     ...(session ? { session } : {}),
     created_at: serverTimestamp(),

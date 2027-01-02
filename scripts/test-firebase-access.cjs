@@ -226,6 +226,24 @@ async function run() {
   });
   await getMetadata(file(friend, photo));
   const image = "social_posts/member/post/photo.jpeg";
+  // Run the app's uploader with emulator-bound services and a multi-chunk file.
+  const ts = require("typescript");
+  const source = require("node:fs").readFileSync("src/lib/social.ts", "utf8");
+  const api = {};
+  const compiled = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 });
+  Function("require", "exports", compiled)(name => name === "./firebase"
+    ? { firestore: member.db, firebaseStorage: member.storage } : require(name), api);
+  const progress = [];
+  await api.createSocialPost("member", { display_name: "member" }, "note", "",
+    new File([new Uint8Array(600000)], "demo.mp4", { type: "video/mp4" }),
+    undefined, "classic", value => progress.push(value));
+  assert.equal(progress.at(-1), 100);
+  const { getDocs, collection } = require("firebase/firestore");
+  const videos = await getDocs(collection(friend.db, "social_posts"));
+  const published = videos.docs.find(row => row.get("flow") === "classic");
+  assert.equal(published.get("text"), "Flow");
+  await getMetadata(file(friend, "social_posts/member/" + published.id + "/flow.mp4"));
+  console.log("OK captionless Flow upload, progress and publication");
   const clip = "social_posts/member/post/flow.mp4";
   await deny(send(friend, clip, "video/mp4"));
   await deny(send(member, clip, "image/jpeg"));

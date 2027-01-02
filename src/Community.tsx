@@ -227,12 +227,16 @@ export function Community({
   const [postImagePreview, setPostImagePreview] = useState("");
   const [flowType, setFlowType] = useState<FlowType>("classic");
   const [linked, link] = useState<SharedSession>();
-  const [videoReady, ready] = useState(false);
+  const [videoError, setVideoError] = useState("");
+  const [uploadError, setUploadError] = useState("");
+  const [uploadPercent, setUploadPercent] = useState(0);
   const video = postImage?.type === "video/mp4";
   const attached = draft || (video ? linked : undefined);
   const needsLink = video && (flowType === "session" || flowType === "exercise");
   const [kind, setKind] = useState<SocialPost["kind"]>("training");
   const [busy, setBusy] = useState(false);
+  const missingLink = needsLink && !validSession(attached);
+  const canPublish = !busy && (video ? !videoError && !missingLink : !!postText.trim());
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
     display_name: user?.displayName || "",
@@ -467,7 +471,9 @@ export function Community({
     }
   };
   const publish = async () => {
-    if (!user || !profile?.enabled || !postText.trim()) return;
+    if (!user || !profile?.enabled || !canPublish) return;
+    setUploadPercent(0);
+    setUploadError("");
     setBusy(true);
     try {
       if ((attached || needsLink) && !validSession(attached))
@@ -482,6 +488,7 @@ export function Community({
         postImage,
         attached,
         video ? flowType : undefined,
+        setUploadPercent,
       );
       clearDraft();
       setCompose(false);
@@ -492,22 +499,30 @@ export function Community({
       link(undefined);
       if (postImagePreview) URL.revokeObjectURL(postImagePreview);
       setPostImagePreview("");
-      await refresh();
       notify("Publication ajoutée au fil");
+      void refresh().catch(reportError);
     } catch (e) {
-      reportError(e);
+      if (video) {
+        const code = (e as {code?: string})?.code;
+        setUploadError(code === "storage/unauthorized" || code === "permission-denied"
+          ? "Publication refusée. Vérifie que ton profil public est actif et reconnecte-toi."
+          : "Envoi interrompu. Vérifie ta connexion puis appuie sur Réessayer.");
+      } else reportError(e);
     } finally {
       setBusy(false);
     }
   };
   const choosePostImage = (file?: File) => {
     if (!file) return;
+    if (/\.(mp4|m4v)$/i.test(file.name) && ["", "application/octet-stream", "video/x-m4v"].includes(file.type))
+      file = new File([file], file.name, {type:"video/mp4"});
     if (file.type === "video/mp4") {
       if (!file.size || file.size >= 30 * 1024 * 1024) return notify("Choisissez un MP4 de moins de 30 Mo");
     } else if (!file.type.startsWith("image/")) return notify("Choisissez une image ou un MP4");
     else if (file.size >= 8 * 1024 * 1024)
       return notify("L’image doit faire moins de 8 Mo");
-    ready(false);
+    setVideoError("");
+    setUploadError("");
     link(undefined);
     setFlowType(draft ? "session" : "classic");
     if (postImagePreview) URL.revokeObjectURL(postImagePreview);
@@ -1024,7 +1039,8 @@ export function Community({
                     value={postText}
                     onChange={(e) => setPostText(e.target.value)}
                     maxLength={800}
-                    placeholder="Partagez une séance, un record ou un conseil…"
+                    disabled={busy}
+                    placeholder={video ? "Légende facultative…" : "Partagez une séance, un record ou un conseil…"}
                   />
                   {draft && (
                     <div className="feed-draft">
@@ -1057,10 +1073,11 @@ export function Community({
                   </div>}
                   {postImagePreview && (
                     <div className="post-image-preview">
-                      {video ? <video key={postImagePreview} src={postImagePreview} controls playsInline muted
-                        onLoadedMetadata={e=>ready(e.currentTarget.videoWidth>0)}
-                        onError={()=>{ready(false);notify("Vidéo illisible. Essayez un MP4 H.264.");}}/> : <img src={postImagePreview} alt="Aperçu" />}
+                      {video ? <video key={postImagePreview} src={postImagePreview} controls playsInline muted preload="metadata"
+                        onLoadedData={e=>setVideoError(e.currentTarget.videoWidth ? "" : "Ce fichier ne contient pas d’image vidéo.")}
+                        onError={()=>setVideoError("Vidéo illisible sur cet appareil. Choisis un MP4 H.264.")}/> : <img src={postImagePreview} alt="Aperçu" />}
                       <button
+                        disabled={busy}
                         onClick={() => {
                           URL.revokeObjectURL(postImagePreview);
                           setPostImage(null);
@@ -1072,6 +1089,14 @@ export function Community({
                       </button>
                     </div>
                   )}
+                  {video && <div className="flow-upload-status" aria-live="polite">
+                    {busy ? <>
+                      <progress value={uploadPercent} max={100} aria-label="Envoi de la vidéo"/>
+                      {uploadPercent === 100 ? "Publication en cours…" : `Envoi de la vidéo · ${uploadPercent} %`}
+                    </> : videoError || uploadError ? <span role="alert">{videoError || uploadError}</span>
+                      : missingLink ? (flowType === "exercise" ? "Choisis un exercice pour publier." : "Choisis une séance valide pour publier.")
+                      : "Légende facultative · Tu peux publier la vidéo seule."}
+                  </div>}
                   <div className="post-composer-actions">
                     {!video && <select
                       disabled={!!draft}
@@ -1091,7 +1116,7 @@ export function Community({
                       <span>Média</span>
                       <input
                         type="file"
-                        accept="image/*,video/mp4"
+                        accept="image/*,video/mp4,.mp4,.m4v"
                         aria-label="Photo ou vidéo MP4 de moins de 30 Mo"
                         disabled={busy}
                         onChange={(event) => {
@@ -1103,11 +1128,11 @@ export function Community({
                     <span>{postText.length}/800</span>
                     <button
                       className="primary"
-                      disabled={busy || !postText.trim() || (video && !videoReady) || (needsLink && !validSession(attached))}
+                      disabled={!canPublish}
                       onClick={() => void publish()}
                     >
                       <Plus />
-                      {busy ? "Envoi…" : "Publier"}
+                      {busy ? "Envoi…" : video && uploadError ? "Réessayer" : "Publier"}
                     </button>
                   </div>
                 </section>
