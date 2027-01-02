@@ -213,12 +213,63 @@ export function ExerciseSave({
   );
 }
 
+export function FlowPreview({
+  post,
+  playing,
+  visibility,
+  open,
+}: {
+  post: SocialPost;
+  playing: boolean;
+  visibility: (id: string, ratio: number) => void;
+  open: () => void;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const node = frame.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const last = entries[entries.length - 1];
+        setVisible(last.isIntersecting);
+        visibility(post.id, last.isIntersecting ? last.intersectionRatio : 0);
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    );
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      visibility(post.id, 0);
+    };
+  }, [post.id, visibility]);
+  return (
+    <div className="flow-preview" ref={frame}>
+      {visible && <FlowPlayer post={post} paused={!playing} preview />}
+      <button
+        className="flow-expand"
+        aria-label="Ouvrir la vidéo en plein écran"
+        onClick={(e) => {
+          if (e.detail === 0) open();
+        }}
+      >
+        <span>
+          <Play size={15} fill="currentColor" /> Flow · {flowNames[post.flow!]}
+        </span>
+        <Maximize size={20} />
+      </button>
+    </div>
+  );
+}
+
 export function FlowPlayer({
   post,
   paused,
+  preview = false,
 }: {
   post: SocialPost;
   paused: boolean;
+  preview?: boolean;
 }) {
   const player = useRef<HTMLVideoElement>(null);
   const [src, set] = useState("");
@@ -227,6 +278,9 @@ export function FlowPlayer({
   const [fit, setFit] = useState(false);
   const [stopped, stop] = useState(false);
   const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (preview && paused) mute(true);
+  }, [preview, paused]);
   useEffect(() => {
     let active = true;
     getDownloadURL(
@@ -298,10 +352,15 @@ export function FlowPlayer({
           }
         }}
       />
-      <button className="flow-frame" aria-label={fit ? "Remplir l’écran" : "Voir la vidéo entière"}
-        onClick={() => setFit(v => !v)}>
-        {fit ? <Maximize /> : <Minimize />}
-      </button>
+      {!preview && (
+        <button
+          className="flow-frame"
+          aria-label={fit ? "Remplir l’écran" : "Voir la vidéo entière"}
+          onClick={() => setFit((v) => !v)}
+        >
+          {fit ? <Maximize /> : <Minimize />}
+        </button>
+      )}
       {stopped && (
         <button
           className="flow-play"

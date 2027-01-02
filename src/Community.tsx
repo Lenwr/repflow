@@ -1,7 +1,7 @@
 import { Stories, Portrait } from "./SocialExtras";
 import { ArrowLeft, Grid3X3, Send, UserRound } from "lucide-react";
 import { MobileBack } from "./MobileBack";
-import { ExerciseSave, FlowPicker, FlowPlayer, flowNames, isFlow, type FlowType } from "./Flow";
+import { ExerciseSave, FlowPicker, FlowPlayer, FlowPreview, flowNames, isFlow, type FlowType } from "./Flow";
 import { Play, ChevronUp, ChevronDown } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { PostActions } from "./PostActions";
@@ -29,7 +29,6 @@ import {
   MessageCircle,
   Plus,
   Search,
-  Share2,
   ShieldCheck,
   Trophy,
   TimerReset,
@@ -537,6 +536,17 @@ export function Community({
   };
   const lastTap = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
   const [photoId, setPhotoId] = useState<string | null>(null);
+  const [playingClip, setPlayingClip] = useState("");
+  const previewRatios = useRef(new Map<string, number>());
+  const trackPreview = useMemo(() => (id: string, ratio: number) => {
+    const ratios = previewRatios.current;
+    if (ratio >= .45) ratios.set(id, ratio);
+    else ratios.delete(id);
+    let best = "";
+    for (const [key, value] of ratios)
+      if (value > (ratios.get(best) ?? 0)) best = key;
+    setPlayingClip(best);
+  }, []);
   const [subscriptions, filterFlow] = useState(false);
   const [showPlan, viewPlan] = useState(false);
   const swipe = useRef<number | null>(null);
@@ -585,14 +595,21 @@ export function Community({
     const previous = lastTap.current;
     cancelTap();
     const target = event.target as Element;
+    const preview = target.closest(".flow-expand");
     if (!event.isPrimary || event.button !== 0 ||
-        target.closest("button, a, input, textarea, summary, .flow-plan") ||
-        !target.closest(".social-post-visual, .feed-session, .post-photo-viewer > img, .flow-stage video")) return;
+        (!preview && (target.closest("button, a, input, textarea, summary, .flow-plan") ||
+        !target.closest(".social-post-visual, .feed-session, .post-photo-viewer > img, .flow-stage video")))) return;
     const { clientX: x, clientY: y, timeStamp: time } = event;
     if (!previous || previous.id !== id || time - previous.time > 320 ||
         Math.hypot(x - previous.x, y - previous.y) > 36) {
       lastTap.current = { id, time, x, y };
       const image = target.closest(".social-post-visual")?.querySelector("img");
+      if (preview) {
+        openTimer.current = window.setTimeout(() => {
+          lastTap.current = null;
+          if (preview.isConnected) { filterFlow(false); setPhotoId(id); }
+        }, 320);
+      }
       if (target instanceof HTMLVideoElement) {
         openTimer.current = window.setTimeout(() => {
           lastTap.current = null;
@@ -778,7 +795,7 @@ export function Community({
                 <button aria-label="Partager" onClick={() => void sharePost(photo).catch(error => {
                   if (error?.name !== "AbortError") reportError(error);
                 })}><Send /></button>
-                <button aria-label={savedPosts.has(photo.id) ? "Retirer des enregistrements" : "Enregistrer"}
+                <button className="photo-save" aria-label={savedPosts.has(photo.id) ? "Retirer des enregistrements" : "Enregistrer"}
                   aria-pressed={savedPosts.has(photo.id)} onClick={() => toggleSavedPost(photo.id)}>
                   <Bookmark fill={savedPosts.has(photo.id) ? "currentColor" : "none"} />
                 </button>
@@ -1209,9 +1226,9 @@ export function Community({
                           }}
                         />
                       </header>
-                      {isFlow(post) && post.flow ? <button className="flow-launch" onClick={()=>{filterFlow(false);setPhotoId(post.id);}}>
-                        <Play/> Flow · {flowNames[post.flow]} <span>Lire la vidéo</span>
-                      </button> : validSession(post.session) && (
+                      {isFlow(post) && post.flow ? <FlowPreview post={post} visibility={trackPreview}
+                        playing={!photo && playingClip === post.id}
+                        open={()=>{filterFlow(false);setPhotoId(post.id);}}/> : validSession(post.session) && (
                         <SessionPost
                           session={post.session}
                           copyFor={
@@ -1285,14 +1302,14 @@ export function Community({
                           className={likes.has(post.id) ? "active" : ""}
                           onClick={() => void toggleLike(post.id)}
                         >
-                          <Heart fill="currentColor" />
+                          <Heart fill={likes.has(post.id) ? "currentColor" : "none"} />
                           <span className="action-label">{likes.has(post.id) ? "Aimé" : "J’aime"}</span>
                           <span className="post-like-count">{post.like_count || 0}</span>
                         </button>
                         <button aria-label="Partager" onClick={() => void sharePost(post).catch(error => {
                           if (error?.name !== "AbortError") reportError(error);
                         })}>
-                          <Share2 />
+                          <Send />
                           <span className="action-label">Partager</span>
                         </button>
                         <button

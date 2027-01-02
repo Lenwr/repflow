@@ -953,22 +953,29 @@ main.rf-network {
 }
 @keyframes photo-open { from { opacity: .5; transform: scale(.96); } }
 .photo-actions {
-  position: absolute; right: calc(10px + env(safe-area-inset-right, 0px));
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  display: grid; gap: 5px; pointer-events: auto;
-  background: #080e10ad; border-radius: 28px; padding: 7px 3px;
+  position: absolute; right: calc(6px + env(safe-area-inset-right, 0px));
+  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  display: grid; gap: clamp(6px, 1.65dvh, 16px); pointer-events: auto;
 }
 .photo-actions .feed-discussion { border: 0; padding: 0; }
 .photo-actions .action-label { display: none; }
 .photo-actions > button, .photo-actions .feed-discussion > button:not(.primary) {
   border: none; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 3px; width: 100%; min-width: 46px; min-height: 48px;
-  color: white; font-weight: 600; line-height: 1.1; font-size: 13px; padding: 3px;
+  justify-content: center; gap: 5px; width: 100%; min-width: 48px; min-height: 48px;
+  color: white; font-weight: 700; line-height: 1.1; font-size: 13px; padding: 3px;
+  text-shadow: 0 1px 4px #000, 0 0 8px #0009;
   background: transparent;
 }
-.photo-actions svg { width: 26px; height: 26px; }
+.photo-actions > button svg, .photo-actions .feed-discussion > button svg {
+  width: 29px; height: 29px; stroke-width: 1.9; filter: drop-shadow(0 1px 3px #000b);
+}
+.photo-actions > button:active svg { transform: scale(.9); }
+.photo-actions > button[aria-label^="Vidéo"] { min-height: 36px; }
+@media (pointer: coarse) and (min-height: 351px) {
+  .photo-actions > button[aria-label^="Vidéo"] { display: none; }
+}
 .photo-actions > button:first-child[aria-pressed=true] svg { color: #ff657e; }
-.photo-actions > button:last-child[aria-pressed=true] svg { color: #dff56d; }
+.photo-actions > .photo-save[aria-pressed=true] svg { color: #dff56d; }
 .photo-actions .feed-discussion > div {
   position: fixed; inset: auto 0 0; max-width: 620px; margin: auto;
   z-index: 4; max-height: 65dvh; overflow-y: auto; overscroll-behavior: contain;
@@ -989,12 +996,33 @@ main.rf-network {
 .rf-network .page .feed-modes button { font-size: clamp(11px, 3.2vw, 14px); padding-inline: 4px; }
 .flow-picker :is(input,select), .flow-save select { width: 100%; min-width: 0; padding: 12px; border-radius: 12px; }
 .post-image-preview video { display: block; width: 100%; max-height: 38dvh; object-fit: cover; background: black; }
-.social-post .flow-launch {
-  display: flex; align-items: center; gap: 12px; width: 100%; padding: 24px 16px;
-  background: linear-gradient(120deg,#1d483a,#101f1c); color: #fff; border: 0; font-weight: 700;
+.flow-preview {
+  position: relative; overflow: hidden; width: 100%; aspect-ratio: 4/5;
+  max-height: 72svh; background: #0c1411; color: white; isolation: isolate;
 }
-.flow-launch svg { color: #dff56d; }
-.flow-launch span { margin-left: auto; font-size: 12px; }
+.flow-preview video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.flow-preview .flow-expand {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: flex;
+  align-items: flex-start; justify-content: space-between; padding: 16px;
+  background: linear-gradient(#0008, transparent 22%); border: none; border-radius: 0;
+  color: white; font-size: 13px; font-weight: 700; touch-action: manipulation;
+}
+.flow-expand span { display: flex; align-items: center; gap: 6px; }
+.flow-preview :is(.flow-sound,.flow-play), .flow-preview [role=status] {
+  position: absolute; z-index: 1; background: #080e10a8; border: 0; color: white;
+  min-width: 44px; min-height: 44px; padding: 10px; border-radius: 24px;
+  display: grid; place-items: center;
+}
+.flow-preview .flow-sound { right: 12px; bottom: 12px; }
+.flow-preview .flow-sound svg { width: 20px; height: 20px; }
+.flow-preview .flow-play, .flow-preview [role=status] { top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.flow-preview [role=status] { pointer-events: none; }
+.rf-network .page .social-post .post-summary footer > button,
+.rf-network .page .social-post .post-summary .feed-discussion > button:not(.primary) {
+  background: transparent; color: #f4f8f6; box-shadow: none;
+}
+.rf-network .page .social-post .post-summary footer > button.active svg { color: #ff657e; }
+.rf-network .page .social-post .post-summary footer > button.saved svg { color: #dff56d; }
 .flow-stage { position: absolute; inset: 0; background: #070a09; color: white; pointer-events: auto; }
 .flow-stage video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; touch-action: none; }
 .flow-stage video.flow-fit { object-fit: contain; }
