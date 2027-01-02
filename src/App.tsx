@@ -813,70 +813,13 @@ function App() {
     setScreen(next);
     setMobileMenuOpen(false);
   };
+  const fullMenu = <FullMenu coach={role === "coach"} screen={screen}
+    setScreen={navigateMobile} unread={inbox.unread.length} />;
   return (
     <div className={role==="coach"?"app-shell":"app-shell member-shell"}>
       <aside className="sidebar">
         <Brand />
-        <nav>
-          {role === "coach" ? (
-            <>
-              <Nav
-                active={screen === "messages"}
-                icon={<MessageCircle />}
-                label={`Messages${inbox.unread.length ? ` (${inbox.unread.length})` : ""}`}
-                onClick={() => setScreen("messages")}
-              />
-              <Nav
-                active={screen === "social"}
-                icon={<UsersRound />}
-                label="Communauté"
-                onClick={() => setScreen("social")}
-              />
-              <Nav
-                active={screen === "home"}
-                icon={<Home />}
-                label="Vue d’ensemble"
-                onClick={() => setScreen("home")}
-              />
-              <Nav
-                active={screen === "clients"}
-                icon={<UsersRound />}
-                label="Clients"
-                onClick={() => setScreen("clients")}
-              />
-              <Nav
-                active={screen === "programs"}
-                icon={<CalendarDays />}
-                label="Programmes"
-                onClick={() => setScreen("programs")}
-              />
-              <Nav
-                active={screen === "progress"}
-                icon={<BarChart3 />}
-                label="Analyses"
-                onClick={() => setScreen("progress")}
-              />
-              <Nav
-                active={screen === "tools"}
-                icon={<TimerReset />}
-                label="Outils"
-                onClick={() => setScreen("tools")}
-              />
-              <Nav
-                active={screen === "guide"}
-                icon={<BookOpen />}
-                label="Guide"
-                onClick={() => setScreen("guide")}
-              />
-              <Nav
-                active={screen === "profile"}
-                icon={<UserRound />}
-                label="Profil"
-                onClick={() => setScreen("profile")}
-              />
-            </>
-          ) : <MemberNav screen={screen} setScreen={navigateMobile} desktop />}
-        </nav>
+        <nav aria-label="Menu principal">{fullMenu}</nav>
         <button
           className="sidebar-bottom"
           onClick={() => setScreen("profile")}
@@ -937,106 +880,7 @@ function App() {
                   <X size={21} />
                 </button>
               </div>
-              <nav>
-                <button
-                  className={screen === "home" ? "active" : ""}
-                  onClick={() => navigateMobile("home")}
-                >
-                  <Home size={19} />
-                  Accueil
-                </button>
-                {role === "coach" ? (
-                  <>
-                    <button
-                      className={screen === "clients" ? "active" : ""}
-                      onClick={() => navigateMobile("clients")}
-                    >
-                      <UsersRound size={19} />
-                      Clients
-                    </button>
-                    <button
-                      className={screen === "programs" ? "active" : ""}
-                      onClick={() => navigateMobile("programs")}
-                    >
-                      <CalendarDays size={19} />
-                      Programmes
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      className={
-                        screen === "sessions" || screen === "workout"
-                          ? "active"
-                          : ""
-                      }
-                      onClick={() => navigateMobile("sessions")}
-                    >
-                      <Dumbbell size={19} />
-                      Séances
-                    </button>
-                    <button
-                      className={screen === "planning" ? "active" : ""}
-                      onClick={() => navigateMobile("planning")}
-                    >
-                      <CalendarDays size={19} />
-                      Planning
-                    </button>
-                  </>
-                )}
-                <button
-                  className={screen === "messages" ? "active" : ""}
-                  onClick={() => navigateMobile("messages")}
-                >
-                  <MessageCircle size={19} />
-                  Messages
-                  {inbox.unread.length ? ` (${inbox.unread.length})` : ""}
-                </button>
-                <button
-                  className={screen === "social" ? "active" : ""}
-                  onClick={() => navigateMobile("social")}
-                >
-                  <UsersRound size={19} />
-                  Communauté
-                </button>
-                <button
-                  className={screen === "progress" ? "active" : ""}
-                  onClick={() => navigateMobile("progress")}
-                >
-                  <BarChart3 size={19} />
-                  Progression
-                </button>
-                {role !== "coach" && (
-                  <button
-                    className={screen === "nutrition" ? "active" : ""}
-                    onClick={() => navigateMobile("nutrition")}
-                  >
-                    <Utensils size={19} />
-                    Nutrition
-                  </button>
-                )}
-                <button
-                  className={screen === "tools" ? "active" : ""}
-                  onClick={() => navigateMobile("tools")}
-                >
-                  <TimerReset size={19} />
-                  Outils
-                </button>
-                <button
-                  className={screen === "guide" ? "active" : ""}
-                  onClick={() => navigateMobile("guide")}
-                >
-                  <BookOpen size={19} />
-                  Guide
-                </button>
-                <button
-                  className={screen === "profile" ? "active" : ""}
-                  onClick={() => navigateMobile("profile")}
-                >
-                  <UserRound size={19} />
-                  Profil
-                </button>
-              </nav>
+              <nav aria-label="Menu principal">{fullMenu}</nav>
             </aside>
           </>
         )}
@@ -7331,14 +7175,30 @@ function Stat({
   );
 }
 type NavigationProps={screen:Screen;setScreen:(s:Screen)=>void};
-function MemberNav({screen,setScreen,desktop=false}:NavigationProps & {desktop?:boolean}) {
+function FullMenu({coach, screen, setScreen, unread}: NavigationProps & {coach: boolean; unread: number}) {
+  const entries: [Screen, string, typeof Home][] = [
+    ["home", coach ? "Vue d’ensemble" : "Accueil", Home],
+    coach ? ["clients", "Clients", UsersRound] : ["sessions", "Séances", Dumbbell],
+    coach ? ["programs", "Programmes", CalendarDays] : ["planning", "Planning", CalendarDays],
+    ["messages", unread ? `Messages (${unread})` : "Messages", MessageCircle],
+    ["social", "Communauté", UsersRound],
+    ["progress", coach ? "Analyses" : "Progression", BarChart3],
+  ];
+  if (!coach) entries.push(["nutrition", "Nutrition", Utensils]);
+  entries.push(["tools", "Outils", TimerReset], ["guide", "Guide", BookOpen], ["profile", "Profil", UserRound]);
+  const active = screen === "workout" ? "sessions" : screen === "client-detail" ? "clients"
+    : screen === "program-detail" ? "programs" : screen;
+  return <>{entries.map(([key, label, Icon]) =>
+    <Nav key={key} active={active === key} icon={<Icon size={19}/>} label={label} onClick={() => setScreen(key)}/>
+  )}</>;
+}
+function MemberNav({screen,setScreen}:NavigationProps) {
  return <>
   <Nav active={screen==="home"} icon={<Home/>} label="Accueil" onClick={()=>setScreen("home")}/>
   <Nav active={["sessions","workout","planning","guide"].includes(screen)} icon={<Dumbbell/>} label="Séances" onClick={()=>setScreen("sessions")}/>
-  {desktop&&<Nav active={screen==="tools"} icon={<TimerReset/>} label="Outils" onClick={()=>setScreen("tools")}/>}
   <Nav active={screen==="nutrition"} icon={<Utensils/>} label="Nutrition" onClick={()=>setScreen("nutrition")}/>
-  <Nav active={screen==="progress"} icon={<BarChart3/>} label={desktop?"Progression":"Progrès"} onClick={()=>setScreen("progress")}/>
-  {!desktop&&<Nav active={screen==="profile"} icon={<UserRound/>} label="Profil" onClick={()=>setScreen("profile")}/>}
+  <Nav active={screen==="progress"} icon={<BarChart3/>} label="Progrès" onClick={()=>setScreen("progress")}/>
+  <Nav active={screen==="profile"} icon={<UserRound/>} label="Profil" onClick={()=>setScreen("profile")}/>
  </>;
 }
 function MobileNav({role,screen,setScreen}:NavigationProps & {role:Role}) {

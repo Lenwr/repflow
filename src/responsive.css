@@ -680,3 +680,15 @@ img {
 }
 .tools-page .guide-loading { flex-direction: column; }
 .tools-page .catalog-guide button.secondary { min-height: 44px; }
+@media (min-width: 901px) {
+  .app-shell .sidebar { overflow-y: auto; overscroll-behavior: contain; padding-block: 20px; }
+  .sidebar > * { flex-shrink: 0; }
+  .sidebar nav { margin: 24px 0 16px; gap: 3px; }
+  .sidebar nav button { min-height: 44px; padding-block: 9px; }
+  .sidebar-bottom > div { min-width: 0; }
+  .sidebar-bottom b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+@media (max-width: 900px) {
+  .app-shell .mobile-drawer { background: #173d34; overflow-y: auto; }
+  .mobile-drawer nav button.nav-active { background: #ffffff20; color: white; }
+}
